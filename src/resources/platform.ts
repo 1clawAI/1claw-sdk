@@ -914,6 +914,20 @@ export class PlatformResource {
         );
     }
 
+    /**
+     * Delete a connection runtime (`plt_` auth). Stops it first and deletes
+     * its persistent volume contents, if any. Answers 204.
+     */
+    async deleteConnectionRuntime(
+        connectionId: string,
+        runtimeId: string,
+    ): Promise<OneclawResponse<void>> {
+        return this.http.request<void>(
+            "DELETE",
+            `/v1/platform/connections/${connectionId}/runtimes/${runtimeId}`,
+        );
+    }
+
     /** Restart a connection runtime (`plt_` auth). May answer 202 while starting. */
     async restartConnectionRuntime(
         connectionId: string,

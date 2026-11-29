@@ -946,4 +946,12 @@ describe("PlatformResource connection runtimes", () => {
         expect(init.method).toBe("GET");
         expect(res.data?.entries[0].message).toBe("hi");
     });
+
+    it("deleteConnectionRuntime sends DELETE", async () => {
+        globalThis.fetch = mockFetch(204, null);
+        await new PlatformResource(makeHttp()).deleteConnectionRuntime("c-1", "r-1");
+        const { url, init } = lastCall();
+        expect(url).toBe(rt);
+        expect(init.method).toBe("DELETE");
+    });
 });
