@@ -2954,6 +2954,17 @@ export interface CreateRuntimeRequest {
     shell_access_enabled?: boolean;
     shell_auth_policy?: string;
     shell_max_session_minutes?: number;
+    /** Keep one instance alive while running (no scale to zero between requests). Needs a preset with at least 1 vCPU (medium or larger). */
+    keep_warm?: boolean;
+    /**
+     * Mount a persistent folder at `/data` that survives restarts, redeploys and
+     * image updates. Paid plans; needs a preset with at least 1 vCPU.
+     */
+    persistent_volume?: boolean;
+    source_repo?: string;
+    source_branch?: string;
+    /** At most 8192 bytes, no NUL bytes. */
+    startup_command?: string;
 }
 
 export interface UpdateRuntimeRequest {
@@ -2970,6 +2981,18 @@ export interface UpdateRuntimeRequest {
     shell_max_session_minutes?: number;
     /** Scheduled start/stop (vault ≥ 0.61.47); `null` clears it. */
     schedule?: RuntimeSchedule | null;
+    /** Keep one instance alive while running (no scale to zero between requests). Needs a preset with at least 1 vCPU (medium or larger). Takes effect at the next start. */
+    keep_warm?: boolean;
+    /**
+     * Mount a persistent folder at `/data` that survives restarts, redeploys and
+     * image updates. Takes effect at the next start; turning it off keeps
+     * the files until the runtime is deleted. Paid plans; needs a preset with at least 1 vCPU.
+     */
+    persistent_volume?: boolean;
+    source_repo?: string;
+    source_branch?: string;
+    /** At most 8192 bytes, no NUL bytes. */
+    startup_command?: string;
 }
 
 export interface RuntimeResponse {
@@ -2997,6 +3020,13 @@ export interface RuntimeResponse {
     public_url?: string;
     http_port?: number;
     inbound_auth: string;
+    /** Always present on current servers. */
+    keep_warm?: boolean;
+    /** Always present on current servers. */
+    persistent_volume?: boolean;
+    source_repo?: string;
+    source_branch?: string;
+    startup_command?: string;
     shell_access_enabled?: boolean;
     shell_auth_policy?: string;
     shell_max_session_minutes?: number;

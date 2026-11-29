@@ -38,6 +38,10 @@ export { SigningKeysResource } from "./resources/signing-keys";
 export { PlatformResource, ScopedPlatformClient } from "./resources/platform";
 export type {
     PlatformAppStatsResponse,
+    CreateConnectionRuntimeRequest,
+    UpdateConnectionRuntimeRequest,
+    ConnectionRuntimeResponse,
+    ConnectionRuntimeLogsResponse,
 } from "./resources/platform";
 export { TreasuryWalletsResource } from "./resources/treasury-wallets";
 export { KeyCustodyResource } from "./resources/key-custody";

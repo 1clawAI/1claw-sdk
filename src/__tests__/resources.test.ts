@@ -17,6 +17,7 @@ import { TreasuryResource } from "../resources/treasury";
 import { ChannelsResource } from "../resources/channels";
 import { TreasuryWalletsResource } from "../resources/treasury-wallets";
 import { WebhooksResource } from "../resources/webhooks";
+import { PlatformResource } from "../resources/platform";
 
 const BASE = "https://api.test";
 const originalFetch = globalThis.fetch;
@@ -901,5 +902,48 @@ describe("WebhooksResource", () => {
         await new WebhooksResource(makeHttp()).delete("wh-1");
         expect(lastCall().init.method).toBe("DELETE");
         expect(lastCall().url).toBe(`${BASE}/v1/webhooks/wh-1`);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// PlatformResource: connection runtime lifecycle (plt_ auth)
+// ---------------------------------------------------------------------------
+describe("PlatformResource connection runtimes", () => {
+    const rt = `${BASE}/v1/platform/connections/c-1/runtimes/r-1`;
+
+    it("updateConnectionRuntime sends PATCH with the body", async () => {
+        globalThis.fetch = mockFetch(200, { id: "r-1", keep_warm: true, persistent_volume: false });
+        const res = await new PlatformResource(makeHttp()).updateConnectionRuntime("c-1", "r-1", {
+            keep_warm: true,
+        });
+        const { url, init } = lastCall();
+        expect(url).toBe(rt);
+        expect(init.method).toBe("PATCH");
+        expect(JSON.parse(init.body as string)).toEqual({ keep_warm: true });
+        expect(res.data?.keep_warm).toBe(true);
+    });
+
+    it.each([
+        ["startConnectionRuntime", "start"],
+        ["stopConnectionRuntime", "stop"],
+        ["restartConnectionRuntime", "restart"],
+    ] as const)("%s sends POST .../%s", async (method, action) => {
+        globalThis.fetch = mockFetch(action === "stop" ? 200 : 202, { id: "r-1", status: "creating" });
+        const res = await new PlatformResource(makeHttp())[method]("c-1", "r-1");
+        const { url, init } = lastCall();
+        expect(url).toBe(`${rt}/${action}`);
+        expect(init.method).toBe("POST");
+        expect(res.error).toBeNull();
+    });
+
+    it("getConnectionRuntimeLogs sends GET .../logs with tail", async () => {
+        globalThis.fetch = mockFetch(200, { entries: [{ message: "hi" }] });
+        const res = await new PlatformResource(makeHttp()).getConnectionRuntimeLogs("c-1", "r-1", {
+            tail: 50,
+        });
+        const { url, init } = lastCall();
+        expect(url).toBe(`${rt}/logs?tail=50`);
+        expect(init.method).toBe("GET");
+        expect(res.data?.entries[0].message).toBe("hi");
     });
 });

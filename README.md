@@ -1,4 +1,4 @@
-# @1claw/sdk (v0.63.1)
+# @1claw/sdk (v0.63.7)
 
 > ⭐ **Star [1clawAI/agent-templates](https://github.com/1clawAI/agent-templates)** — ready-to-run agent templates wired to 1Claw. It is our single starred repo.
 
@@ -121,7 +121,7 @@ await client.auth.verifyEmailChange({ code: "123456" });
 | `client.fiat` | `createOnrampSession`, `initiateOfframp` |
 | `client.signingKeys` | `create`, `list`, `rotate`, `deactivate`, `export`                                                               |
 | `client.agents` (Bankr) | `leaseBankrKey`, `listBankrKeys`, `revokeBankrKey` — privileged; `api_key` omitted for agent JWTs (use Shroud) |
-| `client.platform`  | `createApp`, `listApps`, `getApp`, `updateApp`, `deleteApp`, `rotateKey`, `rotateWebhookSecret`, `getAppStats`, `marketplace`, `createTemplate`, `listTemplates`, `getTemplate`, `upsertUser`, `listUsers`, `bootstrapUser`, `reissueClaim`, `claimPreview`, `claimRedeem`, `listConnectedApps`, `disconnectApp`, `grantAccess`, `listGrants`, `revokeGrant`, `createSpendPolicy`, `listSpendPolicies`, `setUserSpendPolicy`, `deleteSpendPolicy`, `updateConnectionDelegation`, **`siweChallenge`**, **`getConnection`**, **`getConnectionUsage`**, **`listEntitlements`**, **`refreshEntitlements`**, **`previewTemplate`**, **`transferAppOwnership`**, **`getSpendPolicy`**, **`getConnectionSpendPolicy`**, **`listConnectionApprovals`**, **`getConnectionApproval`**, **`listConnectionPendingApprovals`**, **`createConnectionPendingApproval`**, **`getConnectionPendingApproval`**, **`decideConnectionPendingApproval`**, **`decideConnectionApproval`**, **`createConnectionRuntime`**, **`getConnectionRuntime`**, **`connectionPasskeyEnrollBegin`**, **`connectionPasskeyEnrollComplete`**, **`connectionAgentChat`**, **`listConnectionSigningKeys`**, **`getConnectionSigningKey`**, **`deactivateConnectionSigningKey`**, **`patchConnectionAgent`**, **`getConnectionPortfolio`**, **`getConnectionBalances`**, **`listConnectionAutomations`**, **`createConnectionAutomation`**, **`cancelConnectionAutomationRun`**, **`getConnectionMemory`**, **`putConnectionMemory`**, **`deleteConnectionMemory`**, **`getConnectionOtelTopology`**, **`getConnectionOtelThreats`**, **`getConnectionOtelSummary`**, **`connectionOtelStream`** |
+| `client.platform`  | `createApp`, `listApps`, `getApp`, `updateApp`, `deleteApp`, `rotateKey`, `rotateWebhookSecret`, `getAppStats`, `marketplace`, `createTemplate`, `listTemplates`, `getTemplate`, `upsertUser`, `listUsers`, `bootstrapUser`, `reissueClaim`, `claimPreview`, `claimRedeem`, `listConnectedApps`, `disconnectApp`, `grantAccess`, `listGrants`, `revokeGrant`, `createSpendPolicy`, `listSpendPolicies`, `setUserSpendPolicy`, `deleteSpendPolicy`, `updateConnectionDelegation`, **`siweChallenge`**, **`getConnection`**, **`getConnectionUsage`**, **`listEntitlements`**, **`refreshEntitlements`**, **`previewTemplate`**, **`transferAppOwnership`**, **`getSpendPolicy`**, **`getConnectionSpendPolicy`**, **`listConnectionApprovals`**, **`getConnectionApproval`**, **`listConnectionPendingApprovals`**, **`createConnectionPendingApproval`**, **`getConnectionPendingApproval`**, **`decideConnectionPendingApproval`**, **`decideConnectionApproval`**, **`createConnectionRuntime`**, **`getConnectionRuntime`**, **`updateConnectionRuntime`**, **`startConnectionRuntime`**, **`stopConnectionRuntime`**, **`restartConnectionRuntime`**, **`getConnectionRuntimeLogs`**, **`connectionPasskeyEnrollBegin`**, **`connectionPasskeyEnrollComplete`**, **`connectionAgentChat`**, **`listConnectionSigningKeys`**, **`getConnectionSigningKey`**, **`deactivateConnectionSigningKey`**, **`patchConnectionAgent`**, **`getConnectionPortfolio`**, **`getConnectionBalances`**, **`listConnectionAutomations`**, **`createConnectionAutomation`**, **`cancelConnectionAutomationRun`**, **`getConnectionMemory`**, **`putConnectionMemory`**, **`deleteConnectionMemory`**, **`getConnectionOtelTopology`**, **`getConnectionOtelThreats`**, **`getConnectionOtelSummary`**, **`connectionOtelStream`** |
 | `client.treasuryWallets` | … **`getInferenceBudget`** (platform-connected users) |
 | `client.bindings`  | `create`, `list`, `get`, `update`, `delete`, `test`, `execute`, `rotateCredential`, `listExecutions` |
 | `client.chat`      | `sendMessage`, `sendMessageStream`, `listConversations`, `getConversation`, `deleteConversation` |
@@ -1226,6 +1226,39 @@ console.log(`${result.repriced} request(s) priced`);
 const { data: overview } = await client.org.overview(24);
 console.log(overview.spend.inference_usd, overview.health);
 ```
+
+## v0.63.7: Connection runtime lifecycle, keep_warm, persistent volumes
+
+An app can now run the whole lifecycle of a runtime it created for a
+connection, not only create, get and delete (`plt_` auth). The connection must
+belong to the app and list the runtime; otherwise every call is a 404.
+
+```typescript
+await client.platform.updateConnectionRuntime(connectionId, runtimeId, {
+    keep_warm: true, // applies at the next start
+    startup_command: "node server.js", // at most 8192 bytes
+});
+await client.platform.restartConnectionRuntime(connectionId, runtimeId); // 202 while starting
+const { data: logs } = await client.platform.getConnectionRuntimeLogs(connectionId, runtimeId, {
+    tail: 200,
+});
+await client.platform.stopConnectionRuntime(connectionId, runtimeId);
+await client.platform.startConnectionRuntime(connectionId, runtimeId);
+```
+
+The app cannot change the image, source repo or shell settings; those stay
+with the end user. Log reads need no password step-up and are audited in the
+end user's org.
+
+Two new runtime options, on `client.runtimes.create` / `update` and the
+connection routes, both needing a preset with at least 1 vCPU:
+
+- `keep_warm`: one instance stays alive while running, so in-memory state and
+  background work survive between requests.
+- `persistent_volume`: a folder at `/data` that survives restarts, redeploys
+  and image updates (paid plans). It is backed by object storage: good for
+  files and caches, not for fast random writes or file locking. Deleting the
+  runtime deletes its contents.
 
 ## v0.61 — One-call runtime provisioning
 

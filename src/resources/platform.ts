@@ -121,8 +121,32 @@ export interface CreateConnectionRuntimeRequest {
     idle_timeout_secs?: number;
     expose_http?: boolean;
     slug?: string;
-    inbound_auth?: string;
+    inbound_auth?: "api_key" | "jwt" | "public";
+    /** At most 8192 bytes, no NUL bytes. */
     startup_command?: string;
+    /** Keep one instance alive while running (no scale to zero). Needs a preset with at least 1 vCPU. */
+    keep_warm?: boolean;
+    /** Persistent folder at `/data` that survives restarts and redeploys. Paid plans; preset with at least 1 vCPU. */
+    persistent_volume?: boolean;
+}
+
+/**
+ * Fields an app may change on a runtime it created for a connection. The
+ * image, source repo and shell settings are the end user's to change.
+ * `keep_warm` and `persistent_volume` take effect at the next start.
+ */
+export interface UpdateConnectionRuntimeRequest {
+    name?: string;
+    env_public?: Record<string, unknown>;
+    idle_timeout_secs?: number;
+    /** At most 8192 bytes, no NUL bytes. */
+    startup_command?: string;
+    expose_http?: boolean;
+    slug?: string;
+    inbound_auth?: "api_key" | "jwt" | "public";
+    keep_warm?: boolean;
+    /** Turning it off keeps the files until the runtime is deleted. */
+    persistent_volume?: boolean;
 }
 
 export interface ConnectionRuntimeResponse {
@@ -133,6 +157,12 @@ export interface ConnectionRuntimeResponse {
     preset: string;
     provider: string;
     status: string;
+    keep_warm?: boolean;
+    persistent_volume?: boolean;
+}
+
+export interface ConnectionRuntimeLogsResponse {
+    entries: Array<{ timestamp?: string | null; message: string }>;
 }
 
 export interface ConnectionAgentChatRequest {
@@ -840,6 +870,74 @@ export class PlatformResource {
         return this.http.request<ConnectionRuntimeResponse>(
             "GET",
             `/v1/platform/connections/${connectionId}/runtimes/${runtimeId}`,
+        );
+    }
+
+    /**
+     * Update a runtime provisioned on a connection (`plt_` auth). Only the
+     * fields in `UpdateConnectionRuntimeRequest` are changeable by the app.
+     */
+    async updateConnectionRuntime(
+        connectionId: string,
+        runtimeId: string,
+        body: UpdateConnectionRuntimeRequest,
+    ): Promise<OneclawResponse<ConnectionRuntimeResponse>> {
+        return this.http.request<ConnectionRuntimeResponse>(
+            "PATCH",
+            `/v1/platform/connections/${connectionId}/runtimes/${runtimeId}`,
+            { body },
+        );
+    }
+
+    /**
+     * Start a stopped or failed connection runtime (`plt_` auth). Answers 202
+     * (`meta.status`) while the runtime is still starting.
+     */
+    async startConnectionRuntime(
+        connectionId: string,
+        runtimeId: string,
+    ): Promise<OneclawResponse<ConnectionRuntimeResponse>> {
+        return this.http.request<ConnectionRuntimeResponse>(
+            "POST",
+            `/v1/platform/connections/${connectionId}/runtimes/${runtimeId}/start`,
+        );
+    }
+
+    /** Stop a connection runtime (`plt_` auth). */
+    async stopConnectionRuntime(
+        connectionId: string,
+        runtimeId: string,
+    ): Promise<OneclawResponse<ConnectionRuntimeResponse>> {
+        return this.http.request<ConnectionRuntimeResponse>(
+            "POST",
+            `/v1/platform/connections/${connectionId}/runtimes/${runtimeId}/stop`,
+        );
+    }
+
+    /** Restart a connection runtime (`plt_` auth). May answer 202 while starting. */
+    async restartConnectionRuntime(
+        connectionId: string,
+        runtimeId: string,
+    ): Promise<OneclawResponse<ConnectionRuntimeResponse>> {
+        return this.http.request<ConnectionRuntimeResponse>(
+            "POST",
+            `/v1/platform/connections/${connectionId}/runtimes/${runtimeId}/restart`,
+        );
+    }
+
+    /**
+     * Recent sanitized log lines for a connection runtime (`plt_` auth). No
+     * password step-up; every read is audited in the end user's org.
+     */
+    async getConnectionRuntimeLogs(
+        connectionId: string,
+        runtimeId: string,
+        opts?: { tail?: number },
+    ): Promise<OneclawResponse<ConnectionRuntimeLogsResponse>> {
+        return this.http.request<ConnectionRuntimeLogsResponse>(
+            "GET",
+            `/v1/platform/connections/${connectionId}/runtimes/${runtimeId}/logs`,
+            { query: { tail: opts?.tail } },
         );
     }
 
