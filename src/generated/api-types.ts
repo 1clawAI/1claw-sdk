@@ -42986,6 +42986,10 @@ export interface operations {
                     };
                     expose_http?: boolean;
                     source_repo?: string;
+                    /** @description Keep one instance alive while running (no scale to zero between requests). Needs a preset with at least 1 vCPU. */
+                    keep_warm?: boolean;
+                    /** @description Mount a persistent folder at /data. Paid plans; needs a preset with at least 1 vCPU. */
+                    persistent_volume?: boolean;
                     startup_command?: string;
                     environment?: string;
                     /** @default true */
