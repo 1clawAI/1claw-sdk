@@ -13775,7 +13775,13 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a browser credential binding */
+        /**
+         * Remove a browser credential binding
+         * @description A signed-in human can remove any binding in the org. An agent can remove a binding
+         *     whose secret it can read, and only with its paired bridge credential in
+         *     `x-1claw-bridge-credential`, so a paired machine can forget a site it signs in to.
+         *     Either way only the binding is removed: the stored password stays in the vault.
+         */
         delete: operations["delete_browser_credential"];
         options?: never;
         head?: never;
@@ -43809,7 +43815,10 @@ export interface operations {
     delete_browser_credential: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required when the caller is an agent. The `bb_` credential of a device paired to this org. */
+                "x-1claw-bridge-credential"?: string;
+            };
             path: {
                 id: string;
             };
@@ -43824,14 +43833,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not a human caller */
+            /** @description An agent without a paired bridge credential, a device in another org, or another principal type */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Binding not found */
+            /** @description Binding not found, or not one this agent can read */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -43990,7 +43999,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The request */
+            /** @description The request. For an existing agent, `agent.existing.vault_ids` lists the vaults it is limited to (null: any) and `agent.existing.scopes_block_path` is true when its fixed path scopes would not cover the secret path; approval is refused in either case unless a reachable vault is chosen. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -44054,7 +44063,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No password and nothing stored yet, or an unusable vault */
+            /** @description No password and nothing stored yet, an unusable vault, or an existing agent that could not read the password there (limited to other vaults, or fixed scopes that miss the path) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44242,6 +44251,14 @@ export interface operations {
                         expires_at?: string;
                         /** @description The bridge navigates here itself. An agent-supplied URL would be the agent choosing who receives the password. */
                         login_url?: string;
+                        /** @description The binding's username, typed before the password. Not a secret. */
+                        username?: string | null;
+                        /** @description Form selectors set when the site was set up. A bridge prefers these to a selector the agent passes. */
+                        selectors?: {
+                            username?: string | null;
+                            password?: string | null;
+                            submit?: string | null;
+                        } | null;
                     };
                 };
             };
