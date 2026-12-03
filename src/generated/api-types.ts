@@ -43876,7 +43876,7 @@ export interface operations {
                             path_pattern?: string;
                             field_names?: string[];
                         };
-                        /** @description Defaults to `browser/<first allowed host>`. */
+                        /** @description Letters, digits, `-`, `_` and `/` only (no dots). Defaults to `browser/<first allowed host>` with dots turned into `-`, e.g. `browser/example-com`. */
                         secret_path?: string;
                     };
                     /**
