@@ -13782,6 +13782,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/browser/setup-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a hosted setup. Public: the client holds no 1Claw credential. Returns a 1claw.co approval link, a code to show the user, and a poll secret.
+         * @description The user opens `approve_url` signed in, checks the code matches, types the site
+         *     password on that page, and approves with one passkey (or authenticator app)
+         *     confirmation. That one confirmation covers storing the password, creating the
+         *     binding, pairing the device and giving the agent read access. The client then
+         *     polls `/v1/browser/setup-requests/{id}/poll`.
+         *
+         *     Sent with an `x-1claw-bridge-credential` header from an already-paired bridge,
+         *     the request reuses that device instead of pairing a new one, and `device` may be
+         *     omitted. Limited to 20 requests per address per hour; a request expires after 15
+         *     minutes.
+         */
+        post: operations["create_browser_setup_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/setup-requests/{id}/poll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Poll a hosted setup. The first poll after approval receives the device credential and, when one was created, the agent key. Both are minted then and returned once. */
+        post: operations["poll_browser_setup_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/setup-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Review a hosted setup before deciding: the code, the device, the site, the requesting address. Signed-in humans only; a decided request is visible only to whoever decided it. */
+        get: operations["get_browser_setup_request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/setup-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a hosted setup with one step-up confirmation (purpose `browser.setup`, passkey or authenticator app once either is enrolled).
+         * @description Stores the password (when given), creates the binding and, for an existing agent, grants it read on the one secret. Pairing and agent creation complete on the client's next poll. The agent grant passes the same gate as POST /v1/vaults/{id}/policies, so an org that requires approvals for `policy.create` gets a 202 pending approval.
+         */
+        post: operations["approve_browser_setup_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/setup-requests/{id}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny a hosted setup. Nothing is created. */
+        post: operations["deny_browser_setup_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agents/{id}/browser/sessions": {
         parameters: {
             query?: never;
@@ -13793,7 +13901,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Open a browser session. Accepts a paired bridge credential only — an agent token is refused, so a session cannot be bootstrapped on an unpaired machine. */
+        /**
+         * Open a browser session. Accepts a paired bridge credential only — an agent token is refused, so a session cannot be bootstrapped on an unpaired machine.
+         * @description The `bb_` credential is the authority here, so no bearer is needed. A bearer, when sent, is still verified as before.
+         */
         post: operations["create_browser_session"];
         delete?: never;
         options?: never;
@@ -13831,7 +13942,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Redeem a grant for the credential it authorised. Takes the browser session token and the bridge credential, and refuses an agent principal — the agent asks which binding, the bridge collects the answer. */
+        /**
+         * Redeem a grant for the credential it authorised. Takes the browser session token and the bridge credential, and refuses an agent principal — the agent asks which binding, the bridge collects the answer.
+         * @description Authorised by the bridge credential and the session token; no bearer is needed. A bearer, when sent, is still verified, and an agent principal is refused.
+         */
         post: operations["consume_browser_fill"];
         delete?: never;
         options?: never;
@@ -43643,6 +43757,21 @@ export interface operations {
                     allowed_hosts: string[];
                     /** @description Identity-provider hosts the login legitimately bounces through. */
                     sso_hosts?: string[];
+                    /** @description What the login form looks like. Optional, but a binding without one skips the drift check: the credential is typed into whatever form is at an allowed host. */
+                    form_fingerprint?: {
+                        /** @description Prefix the form's path must start with, e.g. `/login`. */
+                        path_pattern: string;
+                        /** @description Fields that must be present. Extra fields are fine. */
+                        field_names?: string[];
+                    };
+                    /** @description The account name for this login. Not secret; returned in listings and in the `x-1claw-username` header on consume, so a site works on a second machine without a local profile. */
+                    username?: string;
+                    /** @description CSS selectors for the login form's fields. Each at most 512 characters. */
+                    selectors?: {
+                        username?: string;
+                        password?: string;
+                        submit?: string;
+                    };
                 };
             };
         };
@@ -43704,6 +43833,270 @@ export interface operations {
             };
             /** @description Binding not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_browser_setup_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Shown to the user, e.g. "1Claw Inject for Claude Desktop". */
+                    client_name?: string;
+                    /** @description Required unless sent by a paired bridge. */
+                    device?: {
+                        label: string;
+                        /** @description Pinned on first use for this label, as with POST /v1/browser/devices. */
+                        public_key_pin: string;
+                        platform?: string;
+                        bridge_version?: string;
+                    };
+                    /** @description Validated exactly as POST /v1/browser/credentials validates a binding, so a request the user is shown is one approval will accept. */
+                    site: {
+                        label: string;
+                        login_url: string;
+                        allowed_hosts: string[];
+                        sso_hosts?: string[];
+                        username?: string;
+                        selectors?: {
+                            username?: string;
+                            password?: string;
+                            submit?: string;
+                        };
+                        form_fingerprint?: {
+                            path_pattern?: string;
+                            field_names?: string[];
+                        };
+                        /** @description Defaults to `browser/<first allowed host>`. */
+                        secret_path?: string;
+                    };
+                    /**
+                     * Format: uuid
+                     * @description An agent the client already holds a key for. Omit and approval creates one that can read only this secret.
+                     */
+                    agent_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        request_id?: string;
+                        /** @description XXXX-XXXX. Show it to the user; the approval page shows the same code. */
+                        user_code?: string;
+                        approve_url?: string;
+                        /** @description bsp_ prefixed. Returned once; only its hash is kept. */
+                        poll_secret?: string;
+                        /** @description Seconds between polls. */
+                        interval?: number;
+                        expires_in?: number;
+                    };
+                };
+            };
+            /** @description The site would not be accepted as a binding, or device is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many setup requests from this address */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    poll_browser_setup_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    poll_secret: string;
+                };
+            };
+        };
+        responses: {
+            /** @description `status` is pending, denied, expired, approved (credentials included, this once) or delivered (already collected; ids only). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status?: "pending" | "denied" | "expired" | "approved" | "delivered";
+                        interval?: number;
+                        api_url?: string;
+                        /** Format: uuid */
+                        org_id?: string;
+                        /** Format: uuid */
+                        vault_id?: string;
+                        secret_path?: string;
+                        /** @description The binding as GET /v1/browser/credentials renders it. */
+                        binding?: Record<string, never>;
+                        /** Format: uuid */
+                        device_id?: string;
+                        /** @description bb_ credential, present only when this delivery paired the device. */
+                        bridge_credential?: string | null;
+                        /** Format: uuid */
+                        agent_id?: string;
+                        /** @description ocv_ key, present only when this delivery created the agent. */
+                        agent_api_key?: string | null;
+                    };
+                };
+            };
+            /** @description No such request, or the poll secret is wrong. The two are not distinguished. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_browser_setup_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a human caller */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found, or decided by someone else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_browser_setup_request: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A rat_ token from POST /v1/auth/reauth/complete with purpose `browser.setup`. */
+                "X-Auth-Confirm": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description Defaults to the `browser-logins` vault, created if missing.
+                     */
+                    vault_id?: string;
+                    username?: string;
+                    /** @description May be omitted only when a secret already exists at the binding's path. */
+                    password?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The agent grant needs control-plane approvals first */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No password and nothing stored yet, or an unusable vault */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Step-up not satisfied, not a human, or the device or agent is in another org */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already decided or expired */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deny_browser_setup_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Denied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already decided or expired */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43911,6 +44304,10 @@ export interface operations {
                     "x-1claw-binding-id"?: string;
                     /** @description The binding's form fingerprint, base64-encoded JSON, when it has one. Base64 because a fingerprint naming a non-ASCII field is not a legal header value as raw JSON. */
                     "x-1claw-form-fingerprint"?: string;
+                    /** @description The binding's username, base64-encoded, when it has one. */
+                    "x-1claw-username"?: string;
+                    /** @description The binding's `{username, password, submit}` selectors, base64-encoded JSON, when it has them. */
+                    "x-1claw-selectors"?: string;
                     [name: string]: unknown;
                 };
                 content: {
