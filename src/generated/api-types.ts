@@ -43777,7 +43777,11 @@ export interface operations {
                         username?: string;
                         password?: string;
                         submit?: string;
+                        /** @description The authenticator-code field on the page after the password. Defaults to common one-time-code fields. */
+                        totp?: string;
                     };
+                    /** @description A secret in the same vault holding the site's authenticator (TOTP) key, base32 or an otpauth:// URI. The vault computes the current code at fill time and sends only the digits; the key never leaves the vault. Must differ from secret_path. */
+                    totp_secret_path?: string;
                 };
             };
         };
@@ -43880,7 +43884,10 @@ export interface operations {
                             username?: string;
                             password?: string;
                             submit?: string;
+                            totp?: string;
                         };
+                        totp_secret_path?: string | null;
+                        has_totp?: boolean;
                         form_fingerprint?: {
                             path_pattern?: string;
                             field_names?: string[];
@@ -44045,6 +44052,8 @@ export interface operations {
                     username?: string;
                     /** @description May be omitted only when a secret already exists at the binding's path. */
                     password?: string;
+                    /** @description Opt-in. The site's authenticator key (base32 or otpauth:// URI), stored at `<secret_path>-totp`. Checked before the step-up is spent; the agent is granted read on it with the password. */
+                    totp_secret?: string;
                 };
             };
         };
@@ -44258,7 +44267,13 @@ export interface operations {
                             username?: string | null;
                             password?: string | null;
                             submit?: string | null;
+                            totp?: string | null;
                         } | null;
+                        /** @description The binding has an authenticator key; the current code comes with the password at consume. */
+                        has_totp?: boolean;
+                        /** @description Hosts a sign-in may continue on, e.g. to a code page. */
+                        allowed_hosts?: string[];
+                        sso_hosts?: string[];
                     };
                 };
             };
@@ -44323,8 +44338,12 @@ export interface operations {
                     "x-1claw-form-fingerprint"?: string;
                     /** @description The binding's username, base64-encoded, when it has one. */
                     "x-1claw-username"?: string;
-                    /** @description The binding's `{username, password, submit}` selectors, base64-encoded JSON, when it has them. */
+                    /** @description The binding's `{username, password, submit, totp}` selectors, base64-encoded JSON, when it has them. */
                     "x-1claw-selectors"?: string;
+                    /** @description The current authenticator code, when the binding has a TOTP key. Digits only, valid for one window; within 7 seconds of a window's end it is the next window's code. The key itself is never sent. */
+                    "x-1claw-totp"?: string;
+                    /** @description The binding has a TOTP key but no code could be made (key missing or unreadable). The password is still delivered. */
+                    "x-1claw-totp-error"?: "unavailable";
                     [name: string]: unknown;
                 };
                 content: {
