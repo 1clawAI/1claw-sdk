@@ -13877,6 +13877,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/browser/setup-requests/approve-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve several named hosted setups with one step-up confirmation (purpose `browser.setup`).
+         * @description One confirmation covers exactly the listed requests (1 to 20, each once), never
+         *     "everything pending". Every item is checked first with no side effects, as a single
+         *     approval would be; one that fails stops the batch before the confirmation is spent,
+         *     and the error names its user code. Then each is claimed and written in turn, and the
+         *     answer reports each. The dashboard page is `/browser-setup/batch?ids=<id>,<id>`.
+         */
+        post: operations["approve_browser_setup_batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/browser/setup-requests/{id}/deny": {
         parameters: {
             query?: never;
@@ -44087,6 +44111,78 @@ export interface operations {
                 content?: never;
             };
             /** @description Already decided or expired */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_browser_setup_batch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A rat_ token from POST /v1/auth/reauth/complete with purpose `browser.setup`. */
+                "X-Auth-Confirm": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        vault_id?: string;
+                        username?: string;
+                        password?: string;
+                        totp_secret?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Each item's outcome */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approved?: number;
+                        results?: {
+                            /** Format: uuid */
+                            id?: string;
+                            user_code?: string;
+                            /** @enum {string} */
+                            status?: "approved" | "failed";
+                            /** Format: uuid */
+                            binding_id?: string;
+                            /** Format: uuid */
+                            vault_id?: string;
+                            error?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Empty, too long, a repeated id, or an item that would be refused (named by its code) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Step-up not satisfied, not a human, or an item's device or agent is in another org */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An item is already decided or expired */
             409: {
                 headers: {
                     [name: string]: unknown;
