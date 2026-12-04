@@ -13975,6 +13975,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/platform/connections/{connection_id}/browser/approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the customer's team members who may approve their own sign-ins. */
+        get: operations["list_customer_approver_members"];
+        put?: never;
+        /**
+         * Propose a team member who may approve their own sign-ins. The account owner must approve with their passkey.
+         * @description For a customer account used by a team. The owner (the connection's existing approver)
+         *     is emailed and must approve the member with their own passkey; the member is then
+         *     emailed a link to set up their passkey. That link is never returned to you, so you
+         *     cannot add an approver you control. Re-proposing an existing member (a lost passkey)
+         *     replaces their passkeys once the owner approves. Then address a setup request to the
+         *     member with `approver_ref` on `POST .../browser/setup-requests`.
+         */
+        post: operations["propose_customer_approver_member"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/browser/approvers/{approver_ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a team member and revoke their passkeys. */
+        delete: operations["remove_customer_approver_member"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/customer-approver-members/{id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The owner's page for approving a team member: who is asking, and a WebAuthn assertion challenge. Public; the emailed link token is the credential. */
+        get: operations["get_customer_member_for_owner"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/customer-approver-members/{id}/owner/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The owner approves a team member with their passkey. The member is emailed a link to set up theirs. */
+        post: operations["approve_customer_member"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/customer-approver-members/{id}/owner/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The owner declines a team member. */
+        post: operations["deny_customer_member"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/customer-approver-members/{id}/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A team member's passkey setup page: WebAuthn registration options. Public; the link emailed to the member is the credential. */
+        get: operations["get_customer_member_enrollment"];
+        put?: never;
+        /** A team member sets up their passkey. The link works once. */
+        post: operations["enroll_customer_member"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/browser/customer-approver-resets/cancel": {
         parameters: {
             query?: never;
@@ -44418,6 +44530,264 @@ export interface operations {
             };
             /** @description Already decided or expired */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_customer_approver_members: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description {owner_has_passkey, members: [{member_id, approver_ref, email, display_name, status (pending_owner | awaiting_enrollment | active), approved_at, enrolled_at, created_at}]} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    propose_customer_approver_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Your own id for this person, unique per connection */
+                    approver_ref: string;
+                    /** Format: email */
+                    email: string;
+                    display_name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The member (status pending_owner) and owner_approve_url, which only works with the owner's passkey */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing approver_ref, an invalid email, or an owner with no email address */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The owner has no passkey yet (they set one up by approving a sign-in), or an active member with a different email */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_customer_approver_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                approver_ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No member with that approver_ref */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_customer_member_for_owner: {
+        parameters: {
+            query: {
+                t: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description {platform_name, member: {email, display_name, replaces_existing}, webauthn} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Link not found or expired */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_customer_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                    assertion: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description {status: awaiting_enrollment, email} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not one of the owner's passkeys */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Link not found or expired */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deny_customer_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Link not found or expired */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_customer_member_enrollment: {
+        parameters: {
+            query: {
+                t: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description {platform_name, member, webauthn} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Link not found, used or expired */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    enroll_customer_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                    registration: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description {status: active} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Link not found, used or expired */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
