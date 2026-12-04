@@ -13877,6 +13877,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/platform/connections/{connection_id}/browser/setup-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask one of your customers to approve a Browser Bridge site, with their own passkey.
+         * @description For customers with no 1Claw login (created through the Platform API). Same body as
+         *     `POST /v1/browser/setup-requests`; the password is stored in the connection's vault and
+         *     `agent_id`, if given, must be one of the connection's agents. Send the returned
+         *     `approve_url` to the customer: it opens a 1claw.co page where they type the password and
+         *     approve with a passkey, created at their first approval and required after that. You never
+         *     see the password, and after the first approval you cannot approve for them. Poll with
+         *     `poll_secret` at `/v1/browser/setup-requests/{id}/poll` as for any hosted setup. Passkey
+         *     notices go to the customer's email (the one they were upserted with, or `metadata.email`).
+         */
+        post: operations["create_customer_browser_setup_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/browser/approver-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset a customer's approval passkeys (they lost them). Takes effect after 72 hours unless the customer cancels.
+         * @description Emails the customer a cancel link. Their old passkey keeps working during the wait, and approving with it cancels the reset. After 72 hours their next approval enrols a new passkey.
+         */
+        post: operations["request_customer_approver_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/customer-approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a platform's customer is asked to approve, with the WebAuthn options for it. Public; the link token is the credential. */
+        get: operations["get_customer_approval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/customer-approvals/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve as the platform's customer: the password, and a passkey registration (first time) or assertion (after). */
+        post: operations["approve_customer_approval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/customer-approvals/{id}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny as the platform's customer. */
+        post: operations["deny_customer_approval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser/customer-approver-resets/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a pending passkey reset, with the token from the customer's email. */
+        post: operations["cancel_customer_approver_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/browser/setup-requests/approve-batch": {
         parameters: {
             query?: never;
@@ -44112,6 +44227,228 @@ export interface operations {
             };
             /** @description Already decided or expired */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_customer_browser_setup_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description request_id, user_code, approve_url (for the customer), poll_secret, interval, expires_in */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An invalid site or device, an agent outside the connection, a connection without a vault, or a customer with no email address */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not one of this app's connections */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The connection is disconnected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    request_customer_approver_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description {status: pending, effective_at} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The customer has no passkey yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_customer_approval: {
+        parameters: {
+            query: {
+                /** @description The token from approve_url. */
+                t: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request (site, code, platform name), needs_enrollment, reset_pending_until, and webauthn: a registration on the first approval (mode register), an assertion after that (mode assert, with add_device options to register another device). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown request or wrong token (indistinguishable) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_customer_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                    username?: string;
+                    password?: string;
+                    totp_secret?: string;
+                    /** @description credential_id, client_data_json, attestation_object (first approval) */
+                    registration?: Record<string, never>;
+                    /** @description credential_id, client_data_json, authenticator_data, signature (later approvals) */
+                    assertion?: Record<string, never>;
+                    /** @description With an assertion: register another device too */
+                    add_registration?: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description {status: approved, binding_id, vault_id, enrolled} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or wrong ceremony, bad password or key, or any check a hosted approval makes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A passkey that is not this customer's, or a challenge for something else */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown request or wrong token */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deny_customer_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Denied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already decided or expired */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel_customer_approver_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found, or already cancelled or applied */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
