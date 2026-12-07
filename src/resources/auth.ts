@@ -178,6 +178,62 @@ export class AuthResource {
     }
 
     /**
+     * Finish a sign-in that returned `mfa_required` with an authenticator
+     * code. `mfa_token` is the one the sign-in returned; `code` is a 6-digit
+     * TOTP code or a backup code (dashes are ignored). Stores the JWT.
+     */
+    async mfaVerify(body: {
+        mfa_token: string;
+        code: string;
+    }): Promise<OneclawResponse<TokenResponse>> {
+        const res = await this.http.request<TokenResponse>(
+            "POST",
+            "/v1/auth/mfa/verify",
+            { body },
+        );
+        if (res.data?.access_token) this.http.setToken(res.data.access_token);
+        return res;
+    }
+
+    /**
+     * Start finishing an `mfa_required` sign-in with a passkey. Pass the
+     * returned challenge to `navigator.credentials.get`, then call
+     * `mfaPasskeyComplete`. The passkey must belong to this site's rpId, so
+     * this works on 1claw.co and not on a third-party domain.
+     */
+    async mfaPasskeyBegin(body: { mfa_token: string }): Promise<
+        OneclawResponse<{
+            challenge: string;
+            rp_id: string;
+            timeout: number;
+            user_verification: string;
+            allow_credentials: { id: string; type: string; transports?: string[] | null }[];
+        }>
+    > {
+        return this.http.request("POST", "/v1/auth/mfa/passkey/begin", { body });
+    }
+
+    /**
+     * Finish an `mfa_required` sign-in with the passkey assertion. Fields are
+     * base64url, as `navigator.credentials.get` returns them. Stores the JWT.
+     */
+    async mfaPasskeyComplete(body: {
+        mfa_token: string;
+        credential_id: string;
+        authenticator_data: string;
+        client_data_json: string;
+        signature: string;
+    }): Promise<OneclawResponse<TokenResponse>> {
+        const res = await this.http.request<TokenResponse>(
+            "POST",
+            "/v1/auth/mfa/passkey/complete",
+            { body },
+        );
+        if (res.data?.access_token) this.http.setToken(res.data.access_token);
+        return res;
+    }
+
+    /**
      * Create a new account with email and password.
      * Creates a new organization, returns a JWT, and automatically
      * claims any pending email-based secret shares.

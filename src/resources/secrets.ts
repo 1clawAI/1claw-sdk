@@ -78,15 +78,24 @@ export class SecretsResource {
         );
     }
 
-    /** List secret keys (metadata only, no plaintext values). */
+    /**
+     * List secret keys (metadata only, no plaintext values).
+     *
+     * One entry per stored version unless `options.latest` is set, in which
+     * case only the newest version of each path is returned.
+     */
     async list(
         vaultId: string,
         prefix?: string,
+        options?: { latest?: boolean },
     ): Promise<OneclawResponse<SecretListResponse>> {
+        const query: Record<string, string> = {};
+        if (prefix) query.prefix = prefix;
+        if (options?.latest) query.latest = "true";
         return this.http.request<SecretListResponse>(
             "GET",
             `/v1/vaults/${vaultId}/secrets`,
-            { query: prefix ? { prefix } : undefined },
+            { query: Object.keys(query).length ? query : undefined },
         );
     }
 

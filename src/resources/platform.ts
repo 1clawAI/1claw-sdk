@@ -1194,6 +1194,72 @@ export class PlatformResource {
         );
     }
 
+    /**
+     * Audit events for one connection: what its agents did, what was done to
+     * them, and what your app did. Newest first (`plt_` auth).
+     */
+    async listConnectionAudit(
+        connectionId: string,
+        query?: { limit?: number; offset?: number; action?: string; from?: string },
+    ): Promise<
+        OneclawResponse<{
+            events: {
+                id: string;
+                action: string;
+                actor_type: string;
+                actor_id: string;
+                resource_type: string | null;
+                resource_id: string | null;
+                metadata: Record<string, unknown>;
+                timestamp: string;
+            }[];
+            limit: number;
+            offset: number;
+        }>
+    > {
+        const q: Record<string, string> = {};
+        if (query?.limit !== undefined) q.limit = String(query.limit);
+        if (query?.offset !== undefined) q.offset = String(query.offset);
+        if (query?.action) q.action = query.action;
+        if (query?.from) q.from = query.from;
+        return this.http.request(
+            "GET",
+            `/v1/platform/connections/${connectionId}/audit`,
+            { query: Object.keys(q).length ? q : undefined },
+        );
+    }
+
+    /**
+     * Rotate the API key of an agent your app provisioned on this connection.
+     * The old key, its tokens and its share links stop working before this
+     * returns. Refused (403) for an agent your app did not create, or one the
+     * end user has locked against platform changes.
+     */
+    async rotateConnectionAgentKey(
+        connectionId: string,
+        agentId: string,
+    ): Promise<OneclawResponse<{ agent_id: string; api_key: string; tokens_revoked: number }>> {
+        return this.http.request(
+            "POST",
+            `/v1/platform/connections/${connectionId}/agents/${agentId}/rotate-key`,
+        );
+    }
+
+    /**
+     * Deactivate an agent your app provisioned on this connection. Off only;
+     * switching it back on is the end user's decision. Safe to retry:
+     * `changed` is false when it was already off.
+     */
+    async deactivateConnectionAgent(
+        connectionId: string,
+        agentId: string,
+    ): Promise<OneclawResponse<{ agent_id: string; is_active: false; changed: boolean }>> {
+        return this.http.request(
+            "POST",
+            `/v1/platform/connections/${connectionId}/agents/${agentId}/deactivate`,
+        );
+    }
+
     /** Portfolio/balances for connection agents (`plt_` auth). */
     async getConnectionPortfolio(
         connectionId: string,

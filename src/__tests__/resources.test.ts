@@ -597,6 +597,28 @@ describe("AuthResource", () => {
         expect(res.data?.access_token).toBe("jwt-123");
     });
 
+    it("mfaVerify sends POST /v1/auth/mfa/verify with token and code, and stores JWT", async () => {
+        globalThis.fetch = mockFetch(200, { access_token: "jwt-mfa" });
+        const http = makeHttp("");
+        await new AuthResource(http).mfaVerify({ mfa_token: "mfa_1", code: "123456" });
+        expect(lastCall().url).toBe(`${BASE}/v1/auth/mfa/verify`);
+        expect(JSON.parse(String(lastCall().init.body))).toEqual({ mfa_token: "mfa_1", code: "123456" });
+        expect(http.getToken()).toBe("jwt-mfa");
+    });
+
+    it("mfaPasskeyBegin and mfaPasskeyComplete use the passkey MFA routes", async () => {
+        globalThis.fetch = mockFetch(200, { challenge: "c", rp_id: "1claw.co", timeout: 60000, user_verification: "required", allow_credentials: [] });
+        const http = makeHttp("");
+        await new AuthResource(http).mfaPasskeyBegin({ mfa_token: "mfa_1" });
+        expect(lastCall().url).toBe(`${BASE}/v1/auth/mfa/passkey/begin`);
+        globalThis.fetch = mockFetch(200, { access_token: "jwt-pk" });
+        await new AuthResource(http).mfaPasskeyComplete({
+            mfa_token: "mfa_1", credential_id: "id", authenticator_data: "ad", client_data_json: "cd", signature: "sig",
+        });
+        expect(lastCall().url).toBe(`${BASE}/v1/auth/mfa/passkey/complete`);
+        expect(http.getToken()).toBe("jwt-pk");
+    });
+
     it("signup sends POST /v1/auth/signup and stores JWT", async () => {
         globalThis.fetch = mockFetch(200, { access_token: "jwt-new" });
         const http = makeHttp("");
@@ -953,5 +975,27 @@ describe("PlatformResource connection runtimes", () => {
         const { url, init } = lastCall();
         expect(url).toBe(rt);
         expect(init.method).toBe("DELETE");
+    });
+});
+
+describe("Sentinel feedback 12-07", () => {
+    it("secrets.list passes latest=true only when asked", async () => {
+        globalThis.fetch = mockFetch(200, { secrets: [] });
+        await new SecretsResource(makeHttp()).list("v1", "app/", { latest: true });
+        expect(lastCall().url).toBe(`${BASE}/v1/vaults/v1/secrets?prefix=app%2F&latest=true`);
+        globalThis.fetch = mockFetch(200, { secrets: [] });
+        await new SecretsResource(makeHttp()).list("v1");
+        expect(lastCall().url).toBe(`${BASE}/v1/vaults/v1/secrets`);
+    });
+
+    it("platform rotate-key and deactivate hit the connection agent routes with POST", async () => {
+        globalThis.fetch = mockFetch(200, { agent_id: "a", api_key: "ocv_x", tokens_revoked: 2 });
+        const p = new PlatformResource(makeHttp());
+        await p.rotateConnectionAgentKey("c1", "a1");
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/agents/a1/rotate-key`);
+        expect(lastCall().init.method).toBe("POST");
+        globalThis.fetch = mockFetch(200, { agent_id: "a", is_active: false, changed: true });
+        await p.deactivateConnectionAgent("c1", "a1");
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/agents/a1/deactivate`);
     });
 });
