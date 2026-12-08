@@ -366,6 +366,17 @@ export interface ConnectionSpendPolicyResponse {
  * Manage platform apps, templates, user provisioning, and bootstrapping.
  */
 
+/** A browser runtime pairing request as the requesting platform app sees it. */
+export interface RuntimePairRequestStatus {
+    request_id: string;
+    connection_id: string;
+    runtime_id: string;
+    status: "pending" | "approved" | "denied" | "expired";
+    created_at: string;
+    expires_at: string;
+    decided_at: string | null;
+}
+
 /** A reveal request as the requesting platform app sees it. It never includes the value. */
 export interface RevealRequestStatus {
     request_id: string;
@@ -1357,6 +1368,40 @@ export class PlatformResource {
         return this.http.request(
             "GET",
             `/v1/platform/connections/${connectionId}/reveal-requests/${requestId}`,
+        );
+    }
+
+    /**
+     * Ask a connected user to pair the Browser Bridge in one of their
+     * `browser` runtimes. Send them `approve_url` and show `user_code`; they
+     * approve on 1claw.co with their passkey. Takes effect on the runtime's
+     * next start. Poll {@link getRuntimePairRequest} for the outcome.
+     */
+    async createRuntimePairRequest(
+        connectionId: string,
+        runtimeId: string,
+        body: { reason?: string } = {},
+    ): Promise<
+        OneclawResponse<
+            RuntimePairRequestStatus & { user_code: string; approve_url: string; interval: number; expires_in: number }
+        >
+    > {
+        return this.http.request(
+            "POST",
+            `/v1/platform/connections/${connectionId}/runtimes/${runtimeId}/browser/pair-requests`,
+            { body },
+        );
+    }
+
+    /** The outcome of a runtime pairing request: pending, approved, denied or expired. */
+    async getRuntimePairRequest(
+        connectionId: string,
+        runtimeId: string,
+        requestId: string,
+    ): Promise<OneclawResponse<RuntimePairRequestStatus>> {
+        return this.http.request(
+            "GET",
+            `/v1/platform/connections/${connectionId}/runtimes/${runtimeId}/browser/pair-requests/${requestId}`,
         );
     }
 

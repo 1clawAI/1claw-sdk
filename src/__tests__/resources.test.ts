@@ -1022,4 +1022,14 @@ describe("Sentinel feedback 12-07", () => {
         await p.getRevealRequest("c1", "r2");
         expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/reveal-requests/r2`);
     });
+
+    it("runtime pairing requests: POST for a runtime, GET the outcome", async () => {
+        globalThis.fetch = mockFetch(201, { request_id: "p1", status: "pending" });
+        const p = new PlatformResource(makeHttp());
+        await p.createRuntimePairRequest("c1", "rt1", { reason: "browse for you" });
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/runtimes/rt1/browser/pair-requests`);
+        globalThis.fetch = mockFetch(200, { request_id: "p1", status: "approved" });
+        await p.getRuntimePairRequest("c1", "rt1", "p1");
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/runtimes/rt1/browser/pair-requests/p1`);
+    });
 });
