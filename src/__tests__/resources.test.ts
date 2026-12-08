@@ -998,4 +998,17 @@ describe("Sentinel feedback 12-07", () => {
         await p.deactivateConnectionAgent("c1", "a1");
         expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/agents/a1/deactivate`);
     });
+
+    it("delegation requests: POST the scopes, GET the outcome", async () => {
+        globalThis.fetch = mockFetch(201, { request_id: "r1", status: "pending", approve_url: "https://1claw.co/approve/delegation/r1?t=dga_x" });
+        const p = new PlatformResource(makeHttp());
+        await p.createDelegationRequest("c1", { scopes: ["agents:read"], reason: "sync" });
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/delegation-requests`);
+        expect(lastCall().init.method).toBe("POST");
+        expect(JSON.parse(lastCall().init.body as string)).toEqual({ scopes: ["agents:read"], reason: "sync" });
+        globalThis.fetch = mockFetch(200, { request_id: "r1", status: "approved" });
+        await p.getDelegationRequest("c1", "r1");
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/delegation-requests/r1`);
+        expect(lastCall().init.method).toBe("GET");
+    });
 });

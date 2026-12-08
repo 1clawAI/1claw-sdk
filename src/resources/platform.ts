@@ -365,6 +365,18 @@ export interface ConnectionSpendPolicyResponse {
  * Platform API — build multi-tenant apps on top of 1Claw.
  * Manage platform apps, templates, user provisioning, and bootstrapping.
  */
+
+/** A delegation request as the requesting platform app sees it. */
+export interface DelegationRequestStatus {
+    request_id: string;
+    connection_id: string;
+    status: "pending" | "approved" | "denied" | "expired";
+    scopes: string[];
+    created_at: string;
+    expires_at: string;
+    decided_at: string | null;
+}
+
 export class PlatformResource {
     constructor(private readonly http: HttpClient) {}
 
@@ -1257,6 +1269,44 @@ export class PlatformResource {
         return this.http.request(
             "POST",
             `/v1/platform/connections/${connectionId}/agents/${agentId}/deactivate`,
+        );
+    }
+
+    /**
+     * Ask a connected user to let your app act on their account with these
+     * delegation scopes. Send them `approve_url` and show `user_code` beside
+     * it; they approve on 1claw.co with their passkey. Poll
+     * {@link getDelegationRequest} for the outcome. `*` is refused: name the
+     * scopes you need.
+     */
+    async createDelegationRequest(
+        connectionId: string,
+        body: { scopes: string[]; reason?: string },
+    ): Promise<
+        OneclawResponse<
+            DelegationRequestStatus & {
+                user_code: string;
+                approve_url: string;
+                interval: number;
+                expires_in: number;
+            }
+        >
+    > {
+        return this.http.request(
+            "POST",
+            `/v1/platform/connections/${connectionId}/delegation-requests`,
+            { body },
+        );
+    }
+
+    /** The outcome of a delegation request: pending, approved, denied or expired. */
+    async getDelegationRequest(
+        connectionId: string,
+        requestId: string,
+    ): Promise<OneclawResponse<DelegationRequestStatus>> {
+        return this.http.request(
+            "GET",
+            `/v1/platform/connections/${connectionId}/delegation-requests/${requestId}`,
         );
     }
 
