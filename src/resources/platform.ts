@@ -366,6 +366,18 @@ export interface ConnectionSpendPolicyResponse {
  * Manage platform apps, templates, user provisioning, and bootstrapping.
  */
 
+/** A reveal request as the requesting platform app sees it. It never includes the value. */
+export interface RevealRequestStatus {
+    request_id: string;
+    connection_id: string;
+    vault_id: string;
+    path: string;
+    status: "pending" | "revealed" | "denied" | "expired";
+    created_at: string;
+    expires_at: string;
+    decided_at: string | null;
+}
+
 /** A delegation request as the requesting platform app sees it. */
 export interface DelegationRequestStatus {
     request_id: string;
@@ -1307,6 +1319,44 @@ export class PlatformResource {
         return this.http.request(
             "GET",
             `/v1/platform/connections/${connectionId}/delegation-requests/${requestId}`,
+        );
+    }
+
+    /**
+     * Ask a connected user to see one secret from their vault on 1claw.co.
+     * Send them `approve_url` and show `user_code` beside it; they confirm
+     * with their passkey and the value is shown in their browser once. Your
+     * app never receives it: {@link getRevealRequest} returns the outcome
+     * only. Key-type secrets (private_key, ssh_key) are refused.
+     */
+    async createRevealRequest(
+        connectionId: string,
+        body: { path: string; vault_id?: string; reason?: string },
+    ): Promise<
+        OneclawResponse<
+            RevealRequestStatus & {
+                user_code: string;
+                approve_url: string;
+                interval: number;
+                expires_in: number;
+            }
+        >
+    > {
+        return this.http.request(
+            "POST",
+            `/v1/platform/connections/${connectionId}/reveal-requests`,
+            { body },
+        );
+    }
+
+    /** The outcome of a reveal request: pending, revealed, denied or expired. Never the value. */
+    async getRevealRequest(
+        connectionId: string,
+        requestId: string,
+    ): Promise<OneclawResponse<RevealRequestStatus>> {
+        return this.http.request(
+            "GET",
+            `/v1/platform/connections/${connectionId}/reveal-requests/${requestId}`,
         );
     }
 

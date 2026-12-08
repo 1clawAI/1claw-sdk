@@ -1011,4 +1011,15 @@ describe("Sentinel feedback 12-07", () => {
         expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/delegation-requests/r1`);
         expect(lastCall().init.method).toBe("GET");
     });
+
+    it("reveal requests: POST the path, GET the outcome", async () => {
+        globalThis.fetch = mockFetch(201, { request_id: "r2", status: "pending" });
+        const p = new PlatformResource(makeHttp());
+        await p.createRevealRequest("c1", { path: "logins/bank", reason: "you asked" });
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/reveal-requests`);
+        expect(JSON.parse(lastCall().init.body as string)).toEqual({ path: "logins/bank", reason: "you asked" });
+        globalThis.fetch = mockFetch(200, { request_id: "r2", status: "revealed" });
+        await p.getRevealRequest("c1", "r2");
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/reveal-requests/r2`);
+    });
 });

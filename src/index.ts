@@ -43,6 +43,7 @@ export type {
     ConnectionRuntimeResponse,
     ConnectionRuntimeLogsResponse,
     DelegationRequestStatus,
+    RevealRequestStatus,
 } from "./resources/platform";
 export { TreasuryWalletsResource } from "./resources/treasury-wallets";
 export { KeyCustodyResource } from "./resources/key-custody";
