@@ -1233,7 +1233,7 @@ export class PlatformResource {
      * Rotate the API key of an agent your app provisioned on this connection.
      * The old key, its tokens and its share links stop working before this
      * returns. Refused (403) for an agent your app did not create, or one the
-     * end user has locked against platform changes.
+     * end user has taken over from your app.
      */
     async rotateConnectionAgentKey(
         connectionId: string,
