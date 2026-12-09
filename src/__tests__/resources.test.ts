@@ -1032,4 +1032,15 @@ describe("Sentinel feedback 12-07", () => {
         await p.getRuntimePairRequest("c1", "rt1", "p1");
         expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/runtimes/rt1/browser/pair-requests/p1`);
     });
+
+    it("browser access requests: one POST for pairing, sites and rotation; GET the outcome", async () => {
+        globalThis.fetch = mockFetch(201, { request_id: "a1", status: "pending" });
+        const p = new PlatformResource(makeHttp());
+        await p.createBrowserAccessRequest("c1", { runtime_id: "rt1", sites: [{ label: "Bank", secret_path: "logins/bank" }] });
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/browser/access-requests`);
+        expect(JSON.parse(lastCall().init.body as string).runtime_id).toBe("rt1");
+        globalThis.fetch = mockFetch(200, { request_id: "a1", status: "approved", result: {} });
+        await p.getBrowserAccessRequest("c1", "a1");
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/browser/access-requests/a1`);
+    });
 });

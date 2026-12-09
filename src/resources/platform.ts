@@ -366,6 +366,18 @@ export interface ConnectionSpendPolicyResponse {
  * Manage platform apps, templates, user provisioning, and bootstrapping.
  */
 
+/** A browser access request as the requesting platform app sees it. */
+export interface BrowserAccessRequestStatus {
+    request_id: string;
+    connection_id: string;
+    status: "pending" | "approved" | "denied" | "expired";
+    /** Once approved: the runtime pairing, created site logins and rotations. */
+    result: Record<string, unknown> | null;
+    created_at: string;
+    expires_at: string;
+    decided_at: string | null;
+}
+
 /** A browser runtime pairing request as the requesting platform app sees it. */
 export interface RuntimePairRequestStatus {
     request_id: string;
@@ -1403,6 +1415,35 @@ export class PlatformResource {
             "GET",
             `/v1/platform/connections/${connectionId}/runtimes/${runtimeId}/browser/pair-requests/${requestId}`,
         );
+    }
+
+    /**
+     * One passkey approval for a user's Browser Bridge setup: pair a browser
+     * runtime (`runtime_id`), add site logins from secrets already in the
+     * connection's vault (`sites`, each optionally with `rotation`), and turn
+     * rotation on for existing logins (`rotations`). Send the user
+     * `approve_url` and show `user_code`. On approval the agent gets read
+     * access to each password (and write where rotation is on).
+     */
+    async createBrowserAccessRequest(
+        connectionId: string,
+        body: {
+            runtime_id?: string;
+            agent_id?: string;
+            sites?: Array<Record<string, unknown>>;
+            rotations?: Array<Record<string, unknown>>;
+            reason?: string;
+        },
+    ): Promise<OneclawResponse<BrowserAccessRequestStatus & { user_code: string; approve_url: string; interval: number; expires_in: number }>> {
+        return this.http.request("POST", `/v1/platform/connections/${connectionId}/browser/access-requests`, { body });
+    }
+
+    /** The outcome of a browser access request, with what was created once approved. */
+    async getBrowserAccessRequest(
+        connectionId: string,
+        requestId: string,
+    ): Promise<OneclawResponse<BrowserAccessRequestStatus>> {
+        return this.http.request("GET", `/v1/platform/connections/${connectionId}/browser/access-requests/${requestId}`);
     }
 
     /** Portfolio/balances for connection agents (`plt_` auth). */

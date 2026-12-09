@@ -45,6 +45,7 @@ export type {
     DelegationRequestStatus,
     RevealRequestStatus,
     RuntimePairRequestStatus,
+    BrowserAccessRequestStatus,
 } from "./resources/platform";
 export { TreasuryWalletsResource } from "./resources/treasury-wallets";
 export { KeyCustodyResource } from "./resources/key-custody";
