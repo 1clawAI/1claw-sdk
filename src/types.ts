@@ -2656,6 +2656,14 @@ export interface SigningKeyBalanceResponse {
 export interface PutMemoryRequest {
     value: unknown;
     ttl_seconds?: number;
+    /** "scratch", "durable" (default) or "semantic". */
+    tier?: string;
+    /**
+     * Compare-and-set: write only if the entry is still at this `version`
+     * (0 = only if it does not exist yet). A mismatch is a 409 and nothing is
+     * written.
+     */
+    expected_version?: number;
 }
 
 export interface MemoryEntryResponse {
@@ -2667,6 +2675,8 @@ export interface MemoryEntryResponse {
     ttl_expires_at?: string;
     created_at: string;
     updated_at: string;
+    /** Bumped on every write; pass back as `expected_version`. */
+    version?: number;
 }
 
 export interface MemoryEntryListResponse {
