@@ -10,7 +10,8 @@ export interface PasskeyRegisterBeginResponse {
     user_display_name: string;
     attestation: string;
     authenticator_selection: {
-        authenticator_attachment: string;
+        /** Omitted by the API so any authenticator (built-in, security key, phone) can register. */
+        authenticator_attachment?: string;
         resident_key: string;
         user_verification: string;
     };
