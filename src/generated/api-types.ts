@@ -251,7 +251,9 @@ export interface paths {
         /**
          * Request password reset email
          * @description Always returns the same message whether or not the email exists (no account enumeration).
-         *     Only password-based accounts receive mail.
+         *     Password accounts get a reset link. An account an app created for someone (no password yet)
+         *     gets a link to set its first password: following it proves the mailbox, sets the password and
+         *     marks the email verified. Accounts that sign in with Google or SSO get a reminder, not a link.
          */
         post: operations["forgotPassword"];
         delete?: never;
@@ -322,7 +324,9 @@ export interface paths {
         put?: never;
         /**
          * Set initial password for platform users
-         * @description Only allowed when the user has no password set (platform_oidc users after claiming).
+         * @description Only allowed when the user has no password set. Refused (403) for a claim session and for a
+         *     platform acting through delegation: an app can hold those, so neither may choose the account's
+         *     password. Such a user sets a first password from the link `POST /v1/auth/forgot-password` emails.
          */
         post: operations["setPassword"];
         delete?: never;
@@ -5421,7 +5425,7 @@ export interface paths {
          * @description Public endpoint returning the TEE attestation proof for Shroud.
          *     Returns the GCE Confidential VM identity token and image hash so
          *     customers can verify Shroud is running inside a Confidential VM
-         *     before signing contracts. Served from shroud.1claw.xyz.
+         *     before signing contracts. Served from shroud.1claw.co.
          */
         get: operations["getShroudAttestation"];
         put?: never;
@@ -7331,9 +7335,11 @@ export interface paths {
          *     request so that the agent portion of a spec has exactly one reader,
          *     shared with bootstrap.
          *
-         *     Capped per connection by `max_agents_per_connection` on the platform app
-         *     (unset means a built-in default, not unlimited: an agent with signing
-         *     keys costs a KMS key per chain). The whole batch is checked before
+         *     Active agents are capped per connection by `max_agents_per_connection` on
+         *     the platform app (unset means a built-in default, not unlimited: an agent
+         *     with signing keys costs a KMS key per chain). A deactivated agent does not
+         *     count; a connection may have had at most 20 times the ceiling in agents
+         *     ever provisioned, active or not. The whole batch is checked before
          *     anything is created, so a template that would overshoot is refused
          *     rather than partly applied.
          *
@@ -7788,6 +7794,82 @@ export interface paths {
          *     assertion from the user's own session.
          */
         post: operations["connectionPasskeyTxAssertComplete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connectionId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit events for one connection
+         * @description The connected end user's audit events that concern this connection: actions by the
+         *     connection's agents, actions on those agents (by the user or anyone in their org),
+         *     and actions by your app. The user's own sign-ins, other agents and other apps'
+         *     activity are not included. Newest first. plt_ auth only.
+         */
+        get: operations["listConnectionAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connectionId}/agents/{agentId}/rotate-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate the API key of an agent your app provisioned
+         * @description Replaces the agent's API key and returns the new one once. The old key, every
+         *     token it was exchanged for, and every share link the agent created stop working
+         *     before the response is written.
+         *
+         *     Only for an agent your app provisioned on this connection and still manages (`403`
+         *     otherwise, even when the connection lists it). Once the end user has taken the agent
+         *     over, only they can rotate its key. Audited `agent.key_rotated` in the end user's
+         *     org, with the connection id. plt_ auth only.
+         */
+        post: operations["rotateConnectionAgentKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connectionId}/agents/{agentId}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate an agent your app provisioned
+         * @description Switches the agent off, revokes its outstanding tokens, removes its share links and
+         *     revokes any Bankr key leases. Off only: switching it back on is the end user's
+         *     decision. Safe to retry; `changed` is false when the agent was already off.
+         *
+         *     Only for an agent your app provisioned on this connection and still manages (`403`
+         *     otherwise). Audited `agent.deactivated` in the end user's org, with the connection
+         *     id. plt_ auth only.
+         */
+        post: operations["deactivateConnectionAgent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8387,6 +8469,834 @@ export interface paths {
          *     invalidates the token so it can no longer be used. Follows RFC 7009.
          */
         post: operations["revokeOAuthToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/oauth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register an MCP client (RFC 7591)
+         * @description Dynamic client registration for clients of the hosted MCP server
+         *     (mcp.1claw.co), such as claude.ai, ChatGPT, Claude Code, Cursor and VS Code.
+         *     Redirect URIs must be on a known web client host, a loopback address, or a
+         *     known desktop app scheme. Returns an `mcpc_` client id. Rate-limited per IP.
+         */
+        post: operations["registerMcpOAuthClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/oauth/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Describe an MCP authorization request
+         * @description What the 1claw.co consent page shows for an `mcpc_` client. Signed-in person only.
+         */
+        get: operations["getMcpOAuthAuthorizeInfo"];
+        put?: never;
+        /**
+         * Approve or deny an MCP connection
+         * @description Approving needs the `X-Auth-Confirm` header from a strong step-up with purpose
+         *     `mcp.oauth.connect`, an `agent_id` in the caller's org and a `vault_id` that agent
+         *     can reach. PKCE (S256) is required. Returns the client redirect carrying `code`,
+         *     `state` and `iss`. The tokens later issued are agent JWTs limited to that vault.
+         */
+        post: operations["decideMcpOAuthAuthorization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/oauth/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an MCP connection's refresh token (RFC 7009)
+         * @description Ends the connection the refresh token belongs to. Form or JSON body; client credentials in the body or HTTP Basic.
+         */
+        post: operations["revokeMcpOAuthToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/oauth/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List MCP connections
+         * @description Owners and admins see every connection in the org; anyone else their own.
+         */
+        get: operations["listMcpOAuthConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp/oauth/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect an MCP connection
+         * @description The person who approved it, or an owner or admin. Revokes its refresh token and live access tokens.
+         */
+        delete: operations["revokeMcpOAuthConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether 1Claw Scan is available to the caller */
+        get: operations["getScanStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scan settings
+         * @description How Claude's review of findings is spent for the organization. Unset values take their defaults.
+         */
+        get: operations["getScanSettings"];
+        /**
+         * Change Scan settings
+         * @description Owner or admin only, and not through a connected MCP client. Send only the settings to change.
+         *     Each scan reports what it spent in its `counts.triage` (requests, tokens, estimated cost).
+         */
+        put: operations["updateScanSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/github/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start connecting a GitHub org
+         * @description Owner or admin, strong step-up (`X-Auth-Confirm`, purpose `scan.github.connect`). Returns the GitHub App install URL with a single-use state.
+         */
+        post: operations["startScanGithubInstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/github/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish connecting a GitHub org
+         * @description Posts the GitHub redirect's `code`, `installation_id` and `state`. The state must be the caller's and unused. The code must show that the caller's GitHub account can see the installation and may connect it, which means an owner of the organization it is installed on, or the personal account itself. Seeing a repository as a member or outside collaborator is not enough.
+         */
+        post: operations["completeScanGithubInstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/github/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * GitHub App webhook
+         * @description Called by GitHub. Verified with `X-Hub-Signature-256`; redeliveries are ignored by `X-GitHub-Delivery`.
+         *     Handles installation changes, pushes to the default branch, and pull requests (for repositories
+         *     with `pr_checks` on).
+         */
+        post: operations["scanGithubWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List connected GitHub orgs */
+        get: operations["listScanInstallations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/installations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect a GitHub org
+         * @description Owner or admin, strong step-up (purpose `scan.github.disconnect`). Uninstalls the App on GitHub and stops scanning its repos.
+         */
+        delete: operations["deleteScanInstallation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/installations/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh a connection's repository list from GitHub */
+        post: operations["syncScanInstallation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List repositories with open-finding counts */
+        get: operations["listScanRepos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/repos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a repository's scan settings
+         * @description Send at least one field. Fields left out are unchanged.
+         */
+        patch: operations["updateScanRepo"];
+        trace?: never;
+    };
+    "/v1/scan/repos/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue a scan of a repository */
+        post: operations["queueScanRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List scan runs */
+        get: operations["listScanRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List findings
+         * @description Sorted by severity. `review=needs_review` is the default view (no person's verdict yet).
+         */
+        get: operations["listScanFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/findings/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count findings by rule
+         * @description The same filters as the list. Each group is one rule at one severity, with how many findings, repositories and files it covers and how Claude judged them. Most severe and most numerous first.
+         */
+        get: operations["listScanFindingGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/upgrades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List dependency upgrades
+         * @description Open dependency findings grouped by package and lockfile, with the smallest version that fixes every advisory against the installed one. Findings a person dismissed are left out.
+         */
+        get: operations["listScanUpgrades"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List vulnerable packages across repositories
+         * @description Open dependency findings grouped by package across every repository, with the repositories that have it and the smallest version that clears all of them. Dismissed findings are left out.
+         */
+        get: operations["listScanPackages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/repos/{id}/sarif": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a repository's open findings as SARIF
+         * @description SARIF 2.1.0 for GitHub code scanning or any tool that imports it. Dismissed findings are left out, snippets are never included, and each result carries the fingerprint Scan keys verdicts on. At most 5000 findings.
+         */
+        get: operations["exportScanSarif"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/repos/{id}/sbom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a repository's dependencies as a CycloneDX SBOM
+         * @description CycloneDX 1.5, from the package list of the repository's last default-branch scan. A package named by several lockfiles is one component. 404 until the repository has been scanned by a scanner that records packages.
+         */
+        get: operations["exportScanSbom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find where a package is used
+         * @description Every repository, lockfile and version of the packages whose name contains `q`, from each repository's last default-branch scan, whether or not a vulnerability is known. An exact name match is listed first. At most 500 rows; `truncated` says when there were more.
+         */
+        get: operations["searchScanInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/findings/verdicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record one verdict on many findings
+         * @description Give `ids` (at most 500) or a `filter` that names a `rule_id`; a filter touches at most 5000 findings. The rules of a single verdict apply: `false_positive` and `accepted` need a reason and a strong step-up (purpose `scan.finding.triage`); `null` clears.
+         */
+        post: operations["setScanFindingVerdicts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the backlog is moving
+         * @description Findings opened and fixed in the last 7 and 30 days, the median time to fix a critical or high finding, and how many have been open more than 30 days, with eight weekly totals. Info findings are not counted.
+         */
+        get: operations["getScanTrends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/dismissal-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List remembered dismissals
+         * @description The dismissals this organization asked Scan to apply to new findings, each for one rule in one repository.
+         */
+        get: operations["listScanDismissalRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/dismissal-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop a remembered dismissal
+         * @description Findings it already dismissed stay dismissed; new findings of the rule are shown again.
+         */
+        delete: operations["deleteScanDismissalRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List repository links
+         * @description Which agents and runtimes each Scan repository is tied to.
+         */
+        get: operations["listScanLinks"];
+        put?: never;
+        /**
+         * Link a repository to an agent or a runtime
+         * @description Owner or admin, strong step-up (`X-Auth-Confirm`, purpose `scan.repo.link`). Give exactly one of `agent_id` and `runtime_id`. The linked agent (or the agent the linked runtime runs as) can then read the repository's open findings through `/v1/scan/linked/*`; it cannot change them. Linking the same pair again returns the existing link.
+         */
+        post: operations["createScanLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a repository link
+         * @description Owner or admin. Takes access away, so it needs no step-up.
+         */
+        delete: operations["deleteScanLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/linked/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * (Agent) Repositories linked to the calling agent
+         * @description For an agent token only. The Scan repositories a person linked to this agent or to a runtime that runs as it, with what is open in each. An agent with no link gets an empty list.
+         */
+        get: operations["listAgentLinkedScanRepos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/linked/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * (Agent) Open findings in the calling agent's linked repositories
+         * @description For an agent token only. Read only, most severe first. Findings a person dismissed are left out, and secret values are never included. A `repo_id` that is not linked to the agent matches nothing.
+         */
+        get: operations["listAgentLinkedScanFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/findings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a finding */
+        get: operations["getScanFinding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/findings/{id}/verdict": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a person's verdict on a finding
+         * @description `false_positive` and `accepted` need a reason and a strong step-up (purpose `scan.finding.triage`); `real` does not; `null` clears.
+         */
+        post: operations["setScanFindingVerdict"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/github/webhook-private": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Private GitHub App webhook
+         * @description Called by GitHub for the "1Claw Scan Private" App (TEE scans). Verified with that App's secret.
+         */
+        post: operations["scanGithubWebhookPrivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/tee/runs/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confidential Space scanner claims a private run (internal)
+         * @description Authenticated by a Google Confidential Space attestation token (audience `https://api.1claw.co/v1/scan`) carrying the run's one-time nonce. Returns the Private App key only as KMS ciphertext.
+         */
+        post: operations["claimScanRunTee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/tee/runs/{id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confidential Space scanner posts private results (internal)
+         * @description Snippets are always dropped; Claude verdicts kept only if the repository opted in.
+         */
+        post: operations["postScanRunResultsTee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/tee/runs/{id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confidential Space scanner reports a failed private run (internal) */
+        post: operations["failScanRunTee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/runs/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scanner job claims a run (internal)
+         * @description Called by the scanner job with its Google identity token (audience `https://api.1claw.co/v1/scan`). Single use; returns a one-hour read-only GitHub token for the run's repository.
+         */
+        post: operations["claimScanRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/runs/{id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scanner job posts results (internal) */
+        post: operations["postScanRunResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/runs/{id}/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scanner job uploads part of a run's package list (internal) */
+        post: operations["uploadScanRunPackages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/runs/{id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scanner job reports a failed run (internal) */
+        post: operations["failScanRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9460,6 +10370,29 @@ export interface paths {
         put?: never;
         /** Start runtime */
         post: operations["startRuntime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runtimes/{runtimeId}/browser/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pair a browser runtime's Browser Bridge device. Signed-in people only, with a strong step-up (X-Auth-Confirm, purpose browser.device.pair).
+         * @description For runtimes made from the `browser` template. Records a bridge device for the runtime and keeps no
+         *     credential: each start issues that device a fresh one, mounted from Secret Manager and deleted on stop.
+         *     Pairing again revokes the previous device. Takes effect on the next start. Deleting the runtime revokes
+         *     the device.
+         */
+        post: operations["pair_runtime_bridge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13763,6 +14696,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/browser/credentials/{id}/rotation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn password rotation on or off for a site login, or change its settings. Signed-in people only; turning it on needs a strong step-up (X-Auth-Confirm, purpose browser.credential.rotation). */
+        put: operations["set_browser_credential_rotation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/browser/credentials/{id}": {
         parameters: {
             query?: never;
@@ -13898,6 +14850,382 @@ export interface paths {
          *     notices go to the customer's email (the one they were upserted with, or `metadata.email`).
          */
         post: operations["create_customer_browser_setup_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/delegation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a connected user to let your app act on their account, approved with their passkey on 1claw.co.
+         * @description The supported way to turn on delegation for a connection. Send the returned `approve_url` to the
+         *     user and show them `user_code` beside it. The link opens a 1claw.co page that lists the scopes in
+         *     plain words; the user approves with a passkey, created at their first approval (and shared with
+         *     Browser Bridge customer approval for this connection) and required after that. On approval,
+         *     delegation is on with exactly these scopes, replacing any earlier ones, and the user is emailed a
+         *     record. Poll `GET .../delegation-requests/{request_id}` for the outcome. A claim-link session cannot
+         *     turn delegation on.
+         *
+         *     Name the scopes you need; `*` is refused. At most 5 open requests per connection; each expires
+         *     after 15 minutes.
+         */
+        post: operations["create_delegation_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/delegation-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The outcome of a delegation request: pending, approved, denied or expired. */
+        get: operations["get_delegation_request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/delegation-approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a connected user is asked to approve, with the WebAuthn options for it. Public; the link token is the credential. */
+        get: operations["get_delegation_approval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/delegation-approvals/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a delegation request with the user's passkey. Public; the link token and the passkey are the credentials. */
+        post: operations["approve_delegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/delegation-approvals/{id}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny a delegation request. Public; the link token alone can deny, since denying changes nothing. */
+        post: operations["deny_delegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/reveal-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a connected user to see one of their secrets on 1claw.co, confirmed with their passkey. Your app never receives the value.
+         * @description Send the returned `approve_url` to the user and show `user_code` beside it. The 1claw.co page names
+         *     the secret and your app; the user confirms with their passkey (created at their first approval,
+         *     shared with delegation and Browser Bridge approval for this connection) and the value is shown in
+         *     their browser once. The user is emailed a record of every reveal. Poll
+         *     `GET .../reveal-requests/{request_id}` for the outcome; it never includes the value.
+         *
+         *     `vault_id` must be one of the connection's vaults (default: the first). Key-type secrets
+         *     (`private_key`, `ssh_key`) are refused. At most 5 open requests per connection; each expires after
+         *     10 minutes and reveals at most once.
+         */
+        post: operations["create_reveal_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/reveal-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The outcome of a reveal request: pending, revealed, denied or expired. Never the value. */
+        get: operations["get_reveal_request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reveal-approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a connected user is asked to see, with the WebAuthn options. Public; the link token is the credential. */
+        get: operations["get_reveal_approval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reveal-approvals/{id}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show the secret, after the user's passkey. Public; the link token and the passkey are the credentials. Once per request; Cache-Control no-store. */
+        post: operations["reveal_secret_on_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reveal-approvals/{id}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny a reveal request. Public; the link token alone can deny. */
+        post: operations["deny_reveal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/runtimes/{runtime_id}/browser/pair-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a connected user to pair the Browser Bridge in one of their browser runtimes, approved with their passkey on 1claw.co.
+         * @description Send the user approve_url and show user_code. On approval the runtime's bridge device is paired (any earlier one revoked); it takes effect on the runtime's next start. The user is emailed. 15-minute expiry, at most 5 open per connection.
+         */
+        post: operations["create_runtime_pair_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/runtimes/{runtime_id}/browser/pair-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The outcome of a runtime pairing request. */
+        get: operations["get_runtime_pair_request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runtime-pair-approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a user is asked to pair, with the WebAuthn options. Public; the link token is the credential. */
+        get: operations["get_runtime_pair_approval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runtime-pair-approvals/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve pairing with the user's passkey. Public; the link token and the passkey are the credentials. */
+        post: operations["approve_runtime_pair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runtime-pair-approvals/{id}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny pairing. Public; the link token alone can deny. */
+        post: operations["deny_runtime_pair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/browser/access-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One passkey approval for a user's Browser Bridge setup: pair a browser runtime, add site logins from existing vault secrets, turn rotation on.
+         * @description Any mix of `runtime_id` (one of the connection's browser runtimes), `sites` (the fields of
+         *     POST /v1/browser/credentials without vault_id, the secret must already exist at secret_path in a
+         *     connection vault, plus optional `rotation` settings) and `rotations` (`{binding_id, ...rotation settings}`
+         *     for existing logins). `agent_id` defaults to the runtime's agent or the connection's only agent.
+         *     Rotation settings: change_password_url, optional selectors (found by the bridge when left out),
+         *     success (`form_gone`, `selector`, or `url_changes`), password_policy. Validated now and again at
+         *     approval. On approval the agent gets read on each password (write where rotation is on), gated
+         *     like any policy creation. 15-minute expiry, at most 20 sites, 5 open per connection.
+         */
+        post: operations["create_browser_access_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/browser/access-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The outcome of a browser access request; once approved, `result` names the pairing, created site logins and rotations. */
+        get: operations["get_browser_access_request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser-access-approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a user is asked to approve (a plain summary), with the WebAuthn options. Public; the link token is the credential. */
+        get: operations["get_browser_access_approval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser-access-approvals/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve with the user's passkey. Public; the link token and the passkey are the credentials. */
+        post: operations["approve_browser_access"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/browser-access-approvals/{id}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny. Public; the link token alone can deny. */
+        post: operations["deny_browser_access"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14182,6 +15510,70 @@ export interface paths {
         put?: never;
         /** Authorise one credential fill. Requires the bridge credential *and* an agent JWT — neither alone is sufficient. */
         post: operations["authorize_browser_fill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{id}/browser/rotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin rotating a site's password. Like authorising a fill: the bridge credential, the session token AND the agent's token.
+         * @description The site login must have rotation turned on by its owner (`PUT /v1/browser/credentials/{id}/rotation`), and the
+         *     agent's vault policy must allow reading and writing the password. The vault generates the new password and saves
+         *     it as `<path>-pending-rotation` before returning. One rotation per login at a time.
+         */
+        post: operations["begin_browser_rotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{id}/browser/rotations/{rotation_id}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                rotation_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The current or the new password, each once, as bytes (no-store). Like consume: the session token and bridge credential, no agent principal. */
+        post: operations["take_browser_rotation_secret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{id}/browser/rotations/{rotation_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                rotation_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report what the site showed. Only confirmed (with both passwords handed over) switches the stored password; unconfirmed keeps the new one beside it and emails the owner. */
+        post: operations["finish_browser_rotation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16478,7 +17870,7 @@ export interface components {
             runtime_ids?: string[];
             /**
              * Format: int64
-             * @description Agents on this connection after the call.
+             * @description Active agents on this connection after the call.
              */
             agent_count?: number;
             /**
@@ -16526,6 +17918,22 @@ export interface components {
              */
             approval_id?: string;
             system_prompt?: string | null;
+        };
+        RotateConnectionAgentKeyResponse: {
+            /** Format: uuid */
+            agent_id: string;
+            /** @description The new key (`ocv_...`). Shown once. */
+            api_key: string;
+            /** @description Tokens the old key had been exchanged for, now refused. */
+            tokens_revoked: number;
+        };
+        DeactivateConnectionAgentResponse: {
+            /** Format: uuid */
+            agent_id: string;
+            /** @enum {boolean} */
+            is_active: false;
+            /** @description False when the agent was already off. */
+            changed: boolean;
         };
         PatchConnectionAgentResponse: {
             /** Format: uuid */
@@ -19286,7 +20694,13 @@ export interface components {
             user_name?: string;
             user_display_name?: string;
             attestation?: string;
-            authenticator_selection?: Record<string, never>;
+            /** @description WebAuthn authenticatorSelection. authenticator_attachment is omitted, so any authenticator can register. */
+            authenticator_selection?: {
+                /** @enum {string} */
+                authenticator_attachment?: "platform" | "cross-platform";
+                resident_key?: string;
+                user_verification?: string;
+            };
             pub_key_cred_params?: Record<string, never>[];
         };
         PasskeyRegisterCompleteRequest: {
@@ -20645,6 +22059,19 @@ export interface components {
             persistent_volume: boolean;
         };
         RuntimeResponse: {
+            /** @description 1Claw Scan repositories linked to this runtime or its agent, with what is open in each. Present only on a single-runtime read or a start, and only when a repository is linked. Advisory; nothing is blocked. */
+            scan?: {
+                /** Format: uuid */
+                repo_id?: string;
+                full_name?: string;
+                default_branch?: string;
+                open_critical?: number;
+                open_high?: number;
+                open_medium?: number;
+                open_low?: number;
+                /** Format: date-time */
+                last_scanned_at?: string | null;
+            }[];
             previous_image_digest?: string | null;
             /** @description Resolved image (digest form when the provider reports one); runtime-minted agent tokens carry it as `runtime_image`, which access policies can require via `conditions.runtime_image_in`. */
             image_digest?: string | null;
@@ -21689,9 +23116,17 @@ export interface components {
             verdict?: "clean" | "malicious";
             threat_count?: number;
             threats?: {
-                type?: string;
+                /**
+                 * @description The rule family that matched. One of `command_injection`, `encoding`,
+                 *     `social_engineering`, `network_threat`, `pii`, `prompt_injection`.
+                 *     Treat it as an open set: a new family may be added without a version
+                 *     change, so an unknown value should be handled, not rejected.
+                 * @enum {string}
+                 */
+                type?: "command_injection" | "encoding" | "social_engineering" | "network_threat" | "pii" | "prompt_injection";
                 pattern?: string;
-                severity?: string;
+                /** @enum {string} */
+                severity?: "low" | "medium" | "high" | "critical";
             }[];
             unicode_normalized?: boolean;
             normalized_content?: string;
@@ -22806,7 +24241,18 @@ export interface operations {
                         user_name?: string;
                         user_display_name?: string;
                         attestation?: string;
-                        authenticator_selection?: Record<string, never>;
+                        /** @description WebAuthn authenticatorSelection. authenticator_attachment is omitted, so the browser offers built-in authenticators, security keys and phones alike. */
+                        authenticator_selection?: {
+                            /**
+                             * @description Not sent today. When present, restricts which kind of authenticator can register.
+                             * @enum {string}
+                             */
+                            authenticator_attachment?: "platform" | "cross-platform";
+                            /** @enum {string} */
+                            resident_key?: "discouraged" | "preferred" | "required";
+                            /** @enum {string} */
+                            user_verification?: "discouraged" | "preferred" | "required";
+                        };
                     };
                 };
             };
@@ -24074,6 +25520,11 @@ export interface operations {
             query?: {
                 /** @description Filter by path prefix */
                 prefix?: string;
+                /**
+                 * @description Return only the newest version of each path. Without it the list has one
+                 *     entry per stored version.
+                 */
+                latest?: boolean;
             };
             header?: never;
             path: {
@@ -33038,6 +34489,105 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listConnectionAudit: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                /** @description Only events with this action, such as `agent.key_rotated`. */
+                action?: string;
+                /** @description Only events at or after this time (RFC 3339). */
+                from?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        events: {
+                            /** Format: uuid */
+                            id?: string;
+                            action?: string;
+                            actor_type?: string;
+                            /** Format: uuid */
+                            actor_id?: string;
+                            resource_type?: string | null;
+                            /** Format: uuid */
+                            resource_id?: string | null;
+                            metadata?: Record<string, never>;
+                            /** Format: date-time */
+                            timestamp?: string;
+                        }[];
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rotateConnectionAgentKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotateConnectionAgentKeyResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deactivateConnectionAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agent is off */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeactivateConnectionAgentResponse"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     connectionAgentChat: {
         parameters: {
             query?: never;
@@ -34080,6 +35630,1643 @@ export interface operations {
                         revoked?: boolean;
                     };
                 };
+            };
+        };
+    };
+    registerMcpOAuthClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    redirect_uris: string[];
+                    client_name?: string;
+                    /** Format: uri */
+                    client_uri?: string;
+                    /** @enum {string} */
+                    token_endpoint_auth_method?: "none" | "client_secret_post" | "client_secret_basic";
+                    grant_types?: ("authorization_code" | "refresh_token")[];
+                    response_types?: "code"[];
+                    software_id?: string;
+                    software_version?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Client registered */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example mcpc_3kq9TQ2... */
+                        client_id?: string;
+                        client_id_issued_at?: number;
+                        client_name?: string;
+                        redirect_uris?: string[];
+                        grant_types?: string[];
+                        response_types?: string[];
+                        token_endpoint_auth_method?: string;
+                        /** @example mcp */
+                        scope?: string;
+                        /** @description Only for confidential clients */
+                        client_secret?: string;
+                        client_secret_expires_at?: number;
+                    };
+                };
+            };
+            /** @description invalid_redirect_uri or invalid_client_metadata */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many registrations from this address */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMcpOAuthAuthorizeInfo: {
+        parameters: {
+            query: {
+                client_id: string;
+                redirect_uri: string;
+                response_type?: "code";
+                resource?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Client and redirect details */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        client_name?: string;
+                        client_uri?: string | null;
+                        redirect_uri?: string;
+                        redirect_host?: string;
+                        redirect?: {
+                            /** @enum {string} */
+                            kind?: "known" | "app" | "loopback";
+                            name?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    decideMcpOAuthAuthorization: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Auth-Confirm"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    client_id: string;
+                    redirect_uri: string;
+                    state?: string;
+                    code_challenge?: string;
+                    /** @enum {string} */
+                    code_challenge_method?: "S256";
+                    resource?: string;
+                    approve: boolean;
+                    /** Format: uuid */
+                    agent_id?: string;
+                    /** Format: uuid */
+                    vault_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Where to send the browser */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        redirect_url?: string;
+                    };
+                };
+            };
+            /** @description Not a signed-in person, or the step-up is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revokeMcpOAuthToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    token: string;
+                    client_id: string;
+                    client_secret?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Revoked, or the token was not known */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_client */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMcpOAuthConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live connections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connections?: {
+                            /** Format: uuid */
+                            id?: string;
+                            client_name?: string;
+                            /** Format: uuid */
+                            agent_id?: string;
+                            agent_name?: string | null;
+                            /** Format: uuid */
+                            vault_id?: string;
+                            vault_name?: string | null;
+                            user_email?: string | null;
+                            /** Format: date-time */
+                            created_at?: string;
+                            /** Format: date-time */
+                            last_used_at?: string | null;
+                            /** Format: date-time */
+                            expires_at?: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    revokeMcpOAuthConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found in this org */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getScanStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Available */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled?: boolean;
+                        github_configured?: boolean;
+                    };
+                };
+            };
+            /** @description Not on the beta */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getScanSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        triage?: {
+                            /** @description Review findings with Claude at all. Default true. */
+                            enabled?: boolean;
+                            /**
+                             * @description Default `claude-opus-5-5`.
+                             * @enum {string}
+                             */
+                            model?: "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-haiku-5-5";
+                            /**
+                             * @description Which dependency findings are reviewed. `skip_fixable` (default) leaves out
+                             *     those with a fixed version, since the answer is to upgrade.
+                             * @enum {string}
+                             */
+                            dependencies?: "skip_fixable" | "all" | "none";
+                            /**
+                             * @description Review a rule that fires four or more times in a repository once, and apply
+                             *     the verdict to each hit when the samples agree. Critical and high findings
+                             *     are always reviewed one at a time. Default true.
+                             */
+                            group_by_rule?: boolean;
+                            /**
+                             * @description How often a finding Claude was unsure about is asked again. Default `once`.
+                             * @enum {string}
+                             */
+                            reask_unsure?: "once" | "always" | "never";
+                            /** @description Most Claude requests in one scan. Default 200. */
+                            max_per_run?: number;
+                            /**
+                             * @description Let Claude advise on possible secrets. Default false. When true, the scanner
+                             *     removes the matched value, and anything else that looks like a credential,
+                             *     from the lines it sends; a key block is never sent. A person's verdict is
+                             *     still what closes a secret finding.
+                             */
+                            secrets?: boolean;
+                        };
+                        /** @description The choices `triage.model` accepts. */
+                        triage_models?: string[];
+                        /** @description Which emails the organization's owners and admins (with a verified address) get from Scan. */
+                        email?: {
+                            /**
+                             * @description Email when a scan of the default branch finds something for the first time:
+                             *     `critical` (default), `high` (critical and high) or `off`. An alert names each
+                             *     finding and its file and never includes code. The first scan of a repository
+                             *     sends nothing.
+                             * @enum {string}
+                             */
+                            alerts?: "off" | "critical" | "high";
+                            /** @description The Monday security posture email. Default true. */
+                            weekly?: boolean;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    updateScanSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Which emails the organization's owners and admins (with a verified address) get from Scan. */
+                    email?: {
+                        /**
+                         * @description Email when a scan of the default branch finds something for the first time:
+                         *     `critical` (default), `high` (critical and high) or `off`. An alert names each
+                         *     finding and its file and never includes code. The first scan of a repository
+                         *     sends nothing.
+                         * @enum {string}
+                         */
+                        alerts?: "off" | "critical" | "high";
+                        /** @description The Monday security posture email. Default true. */
+                        weekly?: boolean;
+                    };
+                    triage?: {
+                        /** @description Review findings with Claude at all. Default true. */
+                        enabled?: boolean;
+                        /**
+                         * @description Default `claude-opus-5-5`.
+                         * @enum {string}
+                         */
+                        model?: "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-haiku-5-5";
+                        /**
+                         * @description Which dependency findings are reviewed. `skip_fixable` (default) leaves out
+                         *     those with a fixed version, since the answer is to upgrade.
+                         * @enum {string}
+                         */
+                        dependencies?: "skip_fixable" | "all" | "none";
+                        /**
+                         * @description Review a rule that fires four or more times in a repository once, and apply
+                         *     the verdict to each hit when the samples agree. Critical and high findings
+                         *     are always reviewed one at a time. Default true.
+                         */
+                        group_by_rule?: boolean;
+                        /**
+                         * @description How often a finding Claude was unsure about is asked again. Default `once`.
+                         * @enum {string}
+                         */
+                        reask_unsure?: "once" | "always" | "never";
+                        /** @description Most Claude requests in one scan. Default 200. */
+                        max_per_run?: number;
+                        /**
+                         * @description Let Claude advise on possible secrets. Default false. When true, the scanner
+                         *     removes the matched value, and anything else that looks like a credential,
+                         *     from the lines it sends; a key block is never sent. A person's verdict is
+                         *     still what closes a secret finding.
+                         */
+                        secrets?: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unknown setting or a value outside its choices */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner or admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startScanGithubInstall: {
+        parameters: {
+            query?: {
+                /** @description private = the TEE App (repos scanned only in Confidential Space) */
+                app?: "standard" | "private";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Install URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        install_url?: string;
+                    };
+                };
+            };
+            /** @description Not on the beta, not an admin, or step-up missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    completeScanGithubInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    /** Format: int64 */
+                    installation_id: number;
+                    state: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Linked installation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Expired or reused state */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller's GitHub account cannot see that installation, or is not an owner of the account it is installed on */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already connected to a different organization */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scanGithubWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listScanInstallations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connected installations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteScanInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found in this org */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    syncScanInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Repository count after sync */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listScanRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Repositories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateScanRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Whether the repository is scanned at all. */
+                    enabled?: boolean;
+                    /**
+                     * @description When it is scanned on its own. Default `on_demand`.
+                     *     `on_demand` only when asked; `on_push` on each push to the default branch;
+                     *     `daily`, `weekly`, `monthly` on a timer (not on push);
+                     *     `custom` every `schedule_every_days` days, and on push too if `scan_on_push`.
+                     * @enum {string}
+                     */
+                    schedule?: "on_demand" | "on_push" | "daily" | "weekly" | "monthly" | "custom";
+                    /** @description For `custom`. Required when switching to `custom` unless already set. */
+                    schedule_every_days?: number;
+                    /** @description For `custom`. Also scan on each push to the default branch. Default false. */
+                    scan_on_push?: boolean;
+                    /**
+                     * @description Standard repositories only. Scans each pull request into the default branch and
+                     *     comments on the pull request with the findings it introduces; findings already
+                     *     open on the default branch are not repeated. Needs one finished scan of the
+                     *     repository to compare against. A merged pull request queues a scan of the
+                     *     default branch. Default false.
+                     */
+                    pr_checks?: boolean;
+                    /** @description Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false. */
+                    private_triage?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated repository */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    queueScanRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued (or the run already waiting) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listScanRuns: {
+        parameters: {
+            query?: {
+                repo_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description Runs, newest first. A pull request run has `trigger: pull_request`, `pr_number`, and
+             *     `pr_findings` (the findings the pull request introduces); its `counts.new` is that number
+             *     and it changes nothing in the repository's findings.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listScanFindings: {
+        parameters: {
+            query?: {
+                repo_id?: string;
+                state?: "open" | "fixed";
+                severity?: "critical" | "high" | "medium" | "low" | "info";
+                tool?: string;
+                review?: "needs_review" | "real" | "false_positive" | "accepted";
+                /** @description Only this rule */
+                rule_id?: string;
+                /** @description Claude's verdict; `none` for findings Claude has not reviewed */
+                ai?: "real" | "false_positive" | "accepted" | "unsure" | "none";
+                /** @description Text to find in the file path, message or rule id */
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Findings and the total matching */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listScanFindingGroups: {
+        parameters: {
+            query?: {
+                repo_id?: string;
+                state?: "open" | "fixed";
+                severity?: "critical" | "high" | "medium" | "low" | "info";
+                tool?: string;
+                review?: "needs_review" | "real" | "false_positive" | "accepted";
+                /** @description Only this rule */
+                rule_id?: string;
+                /** @description Claude's verdict; `none` for findings Claude has not reviewed */
+                ai?: "real" | "false_positive" | "accepted" | "unsure" | "none";
+                /** @description Text to find in the file path, message or rule id */
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Groups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        groups?: {
+                            tool?: string;
+                            rule_id?: string;
+                            severity?: string;
+                            category?: string;
+                            message?: string;
+                            count?: number;
+                            repos?: number;
+                            files?: number;
+                            ai_real?: number;
+                            ai_false_positive?: number;
+                            ai_accepted?: number;
+                            ai_unsure?: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    listScanUpgrades: {
+        parameters: {
+            query?: {
+                repo_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Upgrades, most severe first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        upgrades?: {
+                            /** Format: uuid */
+                            repo_id?: string;
+                            repo_full_name?: string;
+                            file_path?: string;
+                            package?: string;
+                            installed_version?: string;
+                            /** @description Null when no fixed version is published */
+                            upgrade_to?: string | null;
+                            findings?: number;
+                            critical?: number;
+                            high?: number;
+                            /** @description Findings that stay open after the upgrade */
+                            no_fix?: number;
+                            severity?: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    listScanPackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Packages, most severe first, then by how many repositories have them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        packages?: {
+                            package?: string;
+                            repos?: string[];
+                            repo_count?: number;
+                            installed_versions?: string[];
+                            /** @description The smallest version that clears every advisory with a fix */
+                            upgrade_to?: string | null;
+                            findings?: number;
+                            critical?: number;
+                            high?: number;
+                            /** @description Findings that stay open after the upgrade */
+                            no_fix?: number;
+                            severity?: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    exportScanSarif: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A SARIF log */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/sarif+json": Record<string, never>;
+                };
+            };
+            /** @description No such repository */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportScanSbom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A CycloneDX document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.cyclonedx+json": Record<string, never>;
+                };
+            };
+            /** @description No such repository, or no package list yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    searchScanInventory: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching packages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        truncated?: boolean;
+                        packages?: {
+                            package?: string;
+                            ecosystem?: string;
+                            version?: string;
+                            /** Format: uuid */
+                            repo_id?: string;
+                            repo?: string;
+                            file_path?: string;
+                            license?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description `q` is missing, too short or too long */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setScanFindingVerdicts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    verdict?: "real" | "false_positive" | "accepted" | null;
+                    reason?: string;
+                    ids?: string[];
+                    filter?: {
+                        rule_id?: string;
+                        /** Format: uuid */
+                        repo_id?: string;
+                        tool?: string;
+                        /** @enum {string} */
+                        severity?: "critical" | "high" | "medium" | "low" | "info";
+                        /** @enum {string} */
+                        state?: "open" | "fixed";
+                        /** @enum {string} */
+                        review?: "needs_review" | "real" | "false_positive" | "accepted";
+                        /** @enum {string} */
+                        ai?: "real" | "false_positive" | "accepted" | "unsure" | "none";
+                        q?: string;
+                    };
+                    /** @description Also dismiss new findings of this rule in this repository from now on. Needs a dismissing verdict and a filter naming `rule_id` and `repo_id`. Never applied to secrets or to critical or high findings. Refused for MCP clients. */
+                    remember?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description How many findings changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        updated?: number;
+                        remembered?: boolean;
+                    };
+                };
+            };
+            /** @description No ids and no rule_id, a dismissal without a reason, or remember without a rule_id and repo_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description remember sent by an MCP client */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getScanTrends: {
+        parameters: {
+            query?: {
+                repo_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totals and weekly counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        totals?: {
+                            opened_7d?: number;
+                            fixed_7d?: number;
+                            opened_30d?: number;
+                            fixed_30d?: number;
+                            /** @description Critical and high findings fixed in the last 90 days; absent when there are none */
+                            median_days_to_fix_high?: number;
+                            open_high?: number;
+                            open_high_over_30d?: number;
+                            oldest_open_high_days?: number;
+                        };
+                        weeks?: {
+                            /**
+                             * Format: date
+                             * @description The Monday the week starts on (UTC)
+                             */
+                            week?: string;
+                            opened?: number;
+                            fixed?: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    listScanDismissalRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remembered dismissals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        rules?: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** Format: uuid */
+                            repo_id?: string;
+                            repo_full_name?: string;
+                            tool?: string;
+                            rule_id?: string;
+                            /** @enum {string} */
+                            verdict?: "false_positive" | "accepted";
+                            reason?: string;
+                            /** Format: uuid */
+                            created_by?: string;
+                            /** Format: date-time */
+                            created_at?: string;
+                            applied_count?: number;
+                            /** Format: date-time */
+                            last_applied_at?: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    deleteScanDismissalRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such remembered dismissal */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listScanLinks: {
+        parameters: {
+            query?: {
+                repo_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Links */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        links?: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** Format: uuid */
+                            repo_id?: string;
+                            repo_full_name?: string;
+                            /**
+                             * Format: uuid
+                             * @description The linked agent, or for a runtime link the runtime's agent.
+                             */
+                            agent_id?: string | null;
+                            agent_name?: string | null;
+                            /** Format: uuid */
+                            runtime_id?: string | null;
+                            runtime_name?: string | null;
+                            /** Format: uuid */
+                            created_by?: string;
+                            /** Format: date-time */
+                            created_at?: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    createScanLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    repo_id: string;
+                    /** Format: uuid */
+                    agent_id?: string;
+                    /** Format: uuid */
+                    runtime_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The link */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        /** Format: uuid */
+                        repo_id?: string;
+                        repo_full_name?: string;
+                        /**
+                         * Format: uuid
+                         * @description The linked agent, or for a runtime link the runtime's agent.
+                         */
+                        agent_id?: string | null;
+                        agent_name?: string | null;
+                        /** Format: uuid */
+                        runtime_id?: string | null;
+                        runtime_name?: string | null;
+                        /** Format: uuid */
+                        created_by?: string;
+                        /** Format: date-time */
+                        created_at?: string;
+                    };
+                };
+            };
+            /** @description Neither or both of agent_id and runtime_id were given */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner or admin, or the step-up is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such repository, agent or runtime in this organization */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteScanLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such link */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAgentLinkedScanRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Linked repositories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        repos?: {
+                            /** Format: uuid */
+                            repo_id?: string;
+                            full_name?: string;
+                            default_branch?: string;
+                            open_critical?: number;
+                            open_high?: number;
+                            open_medium?: number;
+                            open_low?: number;
+                            /** Format: date-time */
+                            last_scanned_at?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description The caller is not an agent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAgentLinkedScanFindings: {
+        parameters: {
+            query?: {
+                repo_id?: string;
+                severity?: "critical" | "high" | "medium" | "low";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Open findings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        total?: number;
+                        limit?: number;
+                        offset?: number;
+                        findings?: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** Format: uuid */
+                            repo_id?: string;
+                            repo_full_name?: string;
+                            tool?: string;
+                            rule_id?: string;
+                            /** @enum {string} */
+                            severity?: "critical" | "high" | "medium" | "low";
+                            category?: string;
+                            file_path?: string;
+                            line?: number | null;
+                            message?: string;
+                            snippet?: string | null;
+                            package?: string | null;
+                            installed_version?: string | null;
+                            fixed_version?: string | null;
+                            advisory_id?: string | null;
+                            /** @enum {string|null} */
+                            ai_verdict?: "real" | "false_positive" | "accepted" | "unsure" | null;
+                            ai_reason?: string | null;
+                            /** @description A person confirmed this finding as real. */
+                            confirmed_real?: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Unknown severity */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller is not an agent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getScanFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The finding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found in this org */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setScanFindingVerdict: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    verdict?: "real" | "false_positive" | "accepted" | null;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated finding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scanGithubWebhookPrivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    claimScanRunTee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Claimed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Attestation missing or invalid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Attestation does not meet policy */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not waiting to be claimed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postScanRunResultsTee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    failScanRunTee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    claimScanRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Claimed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not waiting to be claimed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postScanRunResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored; counts returned */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    uploadScanRunPackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    failScanRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -35753,6 +38940,47 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    pair_runtime_bridge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runtimeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description {runtime_id, device_id, note} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a browser runtime */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a signed-in person, or the step-up is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such runtime in this organization */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     stopRuntime: {
@@ -43813,12 +47041,38 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description Each runtime with the connection and template it belongs to */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        runtimes?: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** Format: uuid */
+                            agent_id?: string;
+                            name?: string;
+                            preset?: string;
+                            status?: string;
+                            /** @description The runtime template, such as browser; absent for a custom image */
+                            template?: string;
+                            /**
+                             * Format: uuid
+                             * @description The platform connection the runtime's agent belongs to
+                             */
+                            connection_id?: string;
+                            /**
+                             * Format: date-time
+                             * @description When the running image last changed. A runtime keeps its image until it is restarted
+                             */
+                            image_updated_at?: string;
+                            /** Format: date-time */
+                            created_at?: string;
+                        }[];
+                    };
+                };
             };
             /** @description Unauthenticated */
             401: {
@@ -44060,6 +47314,66 @@ export interface operations {
             };
             /** @description Vault not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_browser_credential_rotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    /** @description https, on one of the login's allowed hosts */
+                    change_password_url?: string;
+                    selectors?: {
+                        current: string;
+                        new: string;
+                        confirm?: string;
+                        submit?: string;
+                    };
+                    /** @description Needs selector or url_changes */
+                    success?: {
+                        url_changes?: boolean;
+                        selector?: string;
+                        error_selector?: string;
+                    };
+                    password_policy?: {
+                        /** @default 24 */
+                        length?: number;
+                        /** @default true */
+                        symbols?: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description {binding_id, rotation} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid settings (URL off the login's hosts, no success signal, length out of range) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a signed-in person, or the step-up is missing */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44383,6 +47697,791 @@ export interface operations {
                 content?: never;
             };
             /** @description The connection is disconnected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_delegation_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Delegation scopes: a resource (vaults, agents, secrets, policies, bindings, automations, runtimes, memory, chat, discovery, audit) alone or with :read, :write or :*.
+                     * @example [
+                     *       "agents:read",
+                     *       "secrets:write"
+                     *     ]
+                     */
+                    scopes: string[];
+                    /** @description Shown to the user as the reason you gave. Plain text. */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description request_id, connection_id, status (pending), scopes, user_code, approve_url (for the user), interval, expires_in, expires_at */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No scopes, `*`, an unknown scope, a reason over 280 characters, or a user with no email address */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not one of this app's connections */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The connection is disconnected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The connection already has 5 open requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_delegation_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description request_id, connection_id, status, scopes, created_at, expires_at, decided_at */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not this app's request on this connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_delegation_approval: {
+        parameters: {
+            query: {
+                /** @description The token from the approval link */
+                t: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description status, platform_name, scopes, current_scopes, reason, user_code, requester_ip, expires_at; while pending also needs_enrollment, reset_pending_until and webauthn (register or assert options) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such request, or the wrong token */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The connection is disconnected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_delegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                    /** @description First approval: the new passkey (credential_id, client_data_json, attestation_object). */
+                    registration?: Record<string, never>;
+                    /** @description Later approvals: credential_id, client_data_json, authenticator_data, signature. */
+                    assertion?: Record<string, never>;
+                    /** @description With an assertion, optionally a passkey for another device. */
+                    add_registration?: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description {status: approved, scopes, enrolled} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid passkey data */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A passkey challenge issued for something else */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No longer pending (decided or expired) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deny_delegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                };
+            };
+        };
+        responses: {
+            /** @description {status: denied} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No longer pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_reveal_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example logins/bank */
+                    path: string;
+                    /** Format: uuid */
+                    vault_id?: string;
+                    /** @description Shown to the user as the reason you gave. Plain text. */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description request_id, connection_id, vault_id, path, status (pending), user_code, approve_url (for the user), interval, expires_in, expires_at */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A vault outside the connection, an invalid path, a key-type secret, a reason over 280 characters, or a user with no email address */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not one of this app's connections, or no secret at that path */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The connection is disconnected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The connection already has 5 open requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_reveal_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description request_id, connection_id, vault_id, path, status, created_at, expires_at, decided_at */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not this app's request on this connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_reveal_approval: {
+        parameters: {
+            query: {
+                t: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description status, platform_name, vault_name, path, reason, user_code, requester_ip, expires_at; while pending also needs_enrollment, reset_pending_until and webauthn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such request, or the wrong token */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reveal_secret_on_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                    registration?: Record<string, never>;
+                    assertion?: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description {status: revealed, path, secret_type, value, enrolled} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid passkey data */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A passkey challenge issued for something else, or the user's own account requires their 1Claw passkey for every vault read (they open the secret in 1Claw instead) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The secret is no longer available */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No longer pending (already revealed, denied or expired) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deny_reveal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                };
+            };
+        };
+        responses: {
+            /** @description {status: denied} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No longer pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_runtime_pair_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                runtime_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description request_id, connection_id, runtime_id, status, user_code, approve_url, interval, expires_in, expires_at */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a browser runtime, a reason over 280 characters, or a user with no email */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not this app's connection, or not one of its runtimes */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 5 open requests already */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_runtime_pair_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                runtime_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description request_id, connection_id, runtime_id, status, created_at, expires_at, decided_at */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_runtime_pair_approval: {
+        parameters: {
+            query: {
+                t: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description status, platform_name, runtime_name, reason, user_code, requester_ip, expires_at; while pending also webauthn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such request */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_runtime_pair: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                    registration?: Record<string, never>;
+                    assertion?: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description {status: approved, runtime_id, device_id, enrolled, note} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No longer pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deny_runtime_pair: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                };
+            };
+        };
+        responses: {
+            /** @description {status: denied} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No longer pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_browser_access_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    runtime_id?: string;
+                    /** Format: uuid */
+                    agent_id?: string;
+                    sites?: Record<string, never>[];
+                    rotations?: Record<string, never>[];
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description request_id, connection_id, status, user_code, approve_url, interval, expires_in, expires_at */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nothing asked for, an invalid site or rotation, a secret that does not exist yet, or a user with no email */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not this app's connection, runtime or site login */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 5 open requests already */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_browser_access_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description request_id, connection_id, status, result, created_at, expires_at, decided_at */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_browser_access_approval: {
+        parameters: {
+            query: {
+                t: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description status, platform_name, reason, user_code, requester_ip; while pending also summary and webauthn. The summary names everything the approval acts on: the agent that gets the access, and per site every host the password may be typed on (hosts, sso_hosts), login_url, secret_path, totp_secret_path, change_password_url, and agent_can_read (whether that agent can already read the password outright). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such request */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_browser_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                    registration?: Record<string, never>;
+                    assertion?: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description {status: approved, result, enrolled}. The agent is granted `use` on each password: 1Claw types it into the approved site, and the agent cannot fetch it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A site's secret is a key (private key, SSH key and similar), which is never typed into a page */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No longer pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Applying the approval failed part of the way. The request records `result.partial: true` with what was applied, and the user is emailed. */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deny_browser_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                };
+            };
+        };
+        responses: {
+            /** @description {status: denied} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No longer pending */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -45096,6 +49195,126 @@ export interface operations {
             };
             /** @description No such binding for this org */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    begin_browser_rotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    session_id: string;
+                    /** Format: uuid */
+                    binding_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description {kind: rotation_grant, rotation_id, binding_id, change_password_url, selectors, success, allowed_hosts, expires_at} */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rotation is off for this login, or the agent's policy cannot read and write the password */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such login */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A rotation of this login is already under way */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    take_browser_rotation_secret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                rotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    which: "current" | "new";
+                };
+            };
+        };
+        responses: {
+            /** @description The password bytes (application/octet-stream) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already handed over, or the rotation is over */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    finish_browser_rotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                rotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    outcome: "confirmed" | "rejected" | "unconfirmed";
+                };
+            };
+        };
+        responses: {
+            /** @description {rotation_id, status: committed|rejected|unconfirmed, staged_path (when unconfirmed)} */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already finished or expired */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

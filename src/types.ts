@@ -2130,6 +2130,8 @@ export interface CreatePlatformAppRequest {
     billing_model?: string;
     auth_mode?: string;
     max_connected_users?: number;
+    /** Most active agents one connection may hold. */
+    max_agents_per_connection?: number;
     /** ISO 8601 expiration timestamp for the platform app's API key. Null = never expires. */
     api_key_expires_at?: string | null;
 }
@@ -2146,6 +2148,8 @@ export interface UpdatePlatformAppRequest {
     billing_model?: string;
     auth_mode?: string;
     max_connected_users?: number | null;
+    /** Most active agents one connection may hold. Null restores the default. */
+    max_agents_per_connection?: number | null;
     is_active?: boolean;
     /** ISO 8601 expiration timestamp for the platform app's API key. Null = never expires. */
     api_key_expires_at?: string | null;
