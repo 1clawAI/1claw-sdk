@@ -389,6 +389,35 @@ export interface RuntimePairRequestStatus {
     decided_at: string | null;
 }
 
+/** An approval request as the requesting platform app sees it. */
+export interface ApprovalRequestStatus {
+    request_id: string;
+    connection_id: string;
+    action: string;
+    summary: string;
+    status: "pending" | "approved" | "denied" | "expired";
+    created_at: string;
+    expires_at: string;
+    decided_at: string | null;
+    consumed_at: string | null;
+}
+
+/** A job grant as the platform app sees it. The token is returned once, at creation. */
+export interface JobGrant {
+    grant_id: string;
+    connection_id: string;
+    vault_id: string;
+    paths: string[];
+    permissions: Array<"read" | "write">;
+    label: string | null;
+    status: "active" | "expired" | "revoked";
+    reads_left: number;
+    writes_left: number;
+    created_at: string;
+    expires_at: string;
+    revoked_at: string | null;
+}
+
 /** A reveal request as the requesting platform app sees it. It never includes the value. */
 export interface RevealRequestStatus {
     request_id: string;
@@ -1369,6 +1398,109 @@ export class PlatformResource {
             "POST",
             `/v1/platform/connections/${connectionId}/reveal-requests`,
             { body },
+        );
+    }
+
+    /**
+     * Ask a connected user to approve something your app is about to do
+     * (pair an extension, raise a limit, delete an account). Send them
+     * `approve_url` and show `user_code`; the 1claw.co page shows `summary`
+     * word for word and they approve with their passkey. 1Claw records the
+     * decision and emails the user; it does not carry out the action.
+     * `summary` is 8 to 300 characters of plain words, with no links.
+     */
+    async createApprovalRequest(
+        connectionId: string,
+        body: { action: string; summary: string },
+    ): Promise<
+        OneclawResponse<
+            ApprovalRequestStatus & {
+                user_code: string;
+                approve_url: string;
+                interval: number;
+                expires_in: number;
+            }
+        >
+    > {
+        return this.http.request(
+            "POST",
+            `/v1/platform/connections/${connectionId}/approval-requests`,
+            { body },
+        );
+    }
+
+    /** The outcome of an approval request: pending, approved, denied or expired. */
+    async getApprovalRequest(
+        connectionId: string,
+        requestId: string,
+    ): Promise<OneclawResponse<ApprovalRequestStatus>> {
+        return this.http.request(
+            "GET",
+            `/v1/platform/connections/${connectionId}/approval-requests/${requestId}`,
+        );
+    }
+
+    /**
+     * Spend an approval, once, at the moment you act. Succeeds exactly once
+     * for an approved request, within 15 minutes of the approval; otherwise
+     * the response carries a 409 error. Go ahead only on success.
+     */
+    async consumeApprovalRequest(
+        connectionId: string,
+        requestId: string,
+    ): Promise<
+        OneclawResponse<{ request_id: string; action: string; summary: string; status: "approved"; consumed: true }>
+    > {
+        return this.http.request(
+            "POST",
+            `/v1/platform/connections/${connectionId}/approval-requests/${requestId}/consume`,
+        );
+    }
+
+    /**
+     * Vault access scoped to one job. Returns a short-lived `token` for 1 to
+     * 4 exact secret paths, bound to `public_key`: a P-256 public key the
+     * holder (your extension or runtime) generated. Hand the token to the
+     * holder, which reads and writes with `jobAccessRequest` from this
+     * package, so your server never handles the value. The token works on
+     * no other route.
+     */
+    async createJobGrant(
+        connectionId: string,
+        body: {
+            paths: string[];
+            permissions: Array<"read" | "write">;
+            public_key: string;
+            vault_id?: string;
+            ttl_seconds?: number;
+            max_reads?: number;
+            max_writes?: number;
+            label?: string;
+        },
+    ): Promise<OneclawResponse<JobGrant & { token: string; access_url: string }>> {
+        return this.http.request(
+            "POST",
+            `/v1/platform/connections/${connectionId}/job-grants`,
+            { body },
+        );
+    }
+
+    /** A job grant's state and remaining uses. */
+    async getJobGrant(connectionId: string, grantId: string): Promise<OneclawResponse<JobGrant>> {
+        return this.http.request(
+            "GET",
+            `/v1/platform/connections/${connectionId}/job-grants/${grantId}`,
+        );
+    }
+
+    /** Revoke a job grant now. */
+    async revokeJobGrant(
+        connectionId: string,
+        grantId: string,
+    ): Promise<OneclawResponse<{ grant_id: string; status: "revoked" }>> {
+        return this.http.request(
+            "DELETE",
+            `/v1/platform/connections/${connectionId}/job-grants/${grantId}`,
         );
     }
 

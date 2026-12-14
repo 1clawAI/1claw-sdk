@@ -1023,6 +1023,36 @@ describe("Sentinel feedback 12-07", () => {
         expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/reveal-requests/r2`);
     });
 
+    it("approval requests: POST the words, GET the outcome, consume once", async () => {
+        globalThis.fetch = mockFetch(201, { request_id: "a9", status: "pending" });
+        const p = new PlatformResource(makeHttp());
+        await p.createApprovalRequest("c1", { action: "account.delete", summary: "Delete your account" });
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/approval-requests`);
+        expect(JSON.parse(lastCall().init.body as string)).toEqual({ action: "account.delete", summary: "Delete your account" });
+        globalThis.fetch = mockFetch(200, { request_id: "a9", status: "approved" });
+        await p.getApprovalRequest("c1", "a9");
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/approval-requests/a9`);
+        globalThis.fetch = mockFetch(200, { request_id: "a9", consumed: true });
+        await p.consumeApprovalRequest("c1", "a9");
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/approval-requests/a9/consume`);
+        expect(lastCall().init.method).toBe("POST");
+    });
+
+    it("job grants: POST paths and the holder's key, GET the state, DELETE to revoke", async () => {
+        globalThis.fetch = mockFetch(201, { grant_id: "g1", token: "pjt_x" });
+        const p = new PlatformResource(makeHttp());
+        const body = { paths: ["logins/a"], permissions: ["read" as const], public_key: "BA" };
+        await p.createJobGrant("c1", body);
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/job-grants`);
+        expect(JSON.parse(lastCall().init.body as string)).toEqual(body);
+        globalThis.fetch = mockFetch(200, { grant_id: "g1", status: "active" });
+        await p.getJobGrant("c1", "g1");
+        expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/job-grants/g1`);
+        globalThis.fetch = mockFetch(200, { grant_id: "g1", status: "revoked" });
+        await p.revokeJobGrant("c1", "g1");
+        expect(lastCall().init.method).toBe("DELETE");
+    });
+
     it("runtime pairing requests: POST for a runtime, GET the outcome", async () => {
         globalThis.fetch = mockFetch(201, { request_id: "p1", status: "pending" });
         const p = new PlatformResource(makeHttp());

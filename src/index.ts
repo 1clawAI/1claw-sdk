@@ -43,6 +43,8 @@ export type {
     ConnectionRuntimeResponse,
     ConnectionRuntimeLogsResponse,
     DelegationRequestStatus,
+    ApprovalRequestStatus,
+    JobGrant,
     RevealRequestStatus,
     RuntimePairRequestStatus,
     BrowserAccessRequestStatus,
@@ -560,3 +562,12 @@ export type {
     operations,
     ApiSchemas,
 } from "./types";
+export {
+    generateJobKey,
+    jobAccessRequest,
+    jobSigningMessage,
+    readJobSecret,
+    writeJobSecret,
+    type JobAccess,
+    type JobAccessResult,
+} from "./job-access";

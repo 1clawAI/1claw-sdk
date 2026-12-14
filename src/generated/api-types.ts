@@ -1172,6 +1172,8 @@ export interface paths {
          *     approval rule if it has one). Answers 409 when something has been stored at the path since,
          *     so a restore never replaces a newer value, and 404 when nothing deleted there is still
          *     inside the 7 days. Secrets deleted before 2026-12-14 cannot be restored.
+         *     Agent tokens cannot restore (403): deleting a secret is also how a person takes it away from
+         *     an agent.
          */
         post: operations["restoreSecret"];
         delete?: never;
@@ -15131,6 +15133,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/platform/connections/{connection_id}/job-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vault access scoped to one job: a short-lived token for a few exact secret paths, bound to the holder's key.
+         * @description For handing a browser extension or runtime direct access to the secrets of one job, so your own
+         *     server never handles the value. The holder generates a P-256 keypair and gives you the public key;
+         *     you create the grant and pass the returned `token` to the holder.
+         *
+         *     The token works only on `GET` and `PUT /v1/job-access/{grant_id}/secret?path=`. It is not an API
+         *     token: every other route refuses it. Each request carries `Authorization: Bearer <token>`,
+         *     `X-1Claw-Job-Counter` (a number that goes up every time) and `X-1Claw-Job-Signature`: the holder's
+         *     ECDSA P-256 / SHA-256 signature, raw `r||s` base64url, over these six lines joined by `\n`:
+         *     `1claw-job-v1`, the grant id, the method, the path, the counter, and the lowercase hex SHA-256 of
+         *     the request body (of the empty string for `GET`).
+         *
+         *     Limits: 1 to 4 exact paths (no wildcards) in one of the connection's vaults; 60 to 900 seconds
+         *     (default 600); up to 20 reads and 10 writes (defaults 10 and 5); 10 live grants per connection.
+         *     Key-type secrets (`private_key`, `ssh_key`) are refused. A user who requires their own passkey for
+         *     every vault read gets no job grants (403).
+         */
+        post: operations["create_job_grant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/job-grants/{grant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A job grant's state and remaining uses. */
+        get: operations["get_job_grant"];
+        put?: never;
+        post?: never;
+        /** Revoke a job grant now. */
+        delete: operations["revoke_job_grant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-access/{grant_id}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one of a job grant's secrets. The token plus the holder's signature is the credential. */
+        get: operations["job_read_secret"];
+        /** Write one of a job grant's secrets. The token plus the holder's signature is the credential. */
+        put: operations["job_write_secret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/platform/connections/{connection_id}/approval-requests": {
         parameters: {
             query?: never;
@@ -16337,14 +16409,14 @@ export interface components {
         ForgotPasswordResponse: {
             message: string;
             /**
-             * @description Outcome of the reset request:
-             *     - email_sent: password reset email dispatched
-             *     - no_account: no account found for the email
-             *     - social_account: account uses Google/SSO sign-in
-             *     - invalid: request was malformed
+             * @description - email_sent: the request was accepted. The answer is the same whether or not the
+             *       address has an account, however that account signs in, and when a limit was reached
+             *       (3 emails per account per hour, 10 requests per address per hour), so it cannot be
+             *       used to learn who has an account. If there is an account, instructions were emailed.
+             *     - invalid: no address was given
              * @enum {string}
              */
-            status: "email_sent" | "no_account" | "social_account" | "invalid";
+            status: "email_sent" | "invalid";
         };
         ResetPasswordRequest: {
             token: string;
@@ -48639,6 +48711,279 @@ export interface operations {
             };
             /** @description Not this app's request on this connection */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_job_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @example [
+                     *       "logins/abc",
+                     *       "pending/abc"
+                     *     ]
+                     */
+                    paths: string[];
+                    permissions: ("read" | "write")[];
+                    /** @description The holder's P-256 public key: the 65-byte uncompressed point, base64url (WebCrypto exportKey("raw")). */
+                    public_key: string;
+                    /**
+                     * Format: uuid
+                     * @description One of the connection's vaults. Default: the first.
+                     */
+                    vault_id?: string;
+                    /** @default 600 */
+                    ttl_seconds?: number;
+                    /** @default 10 */
+                    max_reads?: number;
+                    /** @default 5 */
+                    max_writes?: number;
+                    label?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description grant_id, token (shown once), access_url, connection_id, vault_id, paths, permissions, status, reads_left, writes_left, expires_at */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Paths that are missing, too many, invalid or wildcards; bad permissions, key, ttl or limits; a vault outside the connection */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The user requires their own passkey for vault reads, or the vault is a system key vault */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not one of this app's connections */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The connection is not active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 10 grants are already live for this connection */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_job_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                grant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description grant_id, paths, permissions, status (active, expired, revoked), reads_left, writes_left, expires_at */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not this app's grant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revoke_job_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                grant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description grant_id, status (revoked) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not this app's grant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    job_read_secret: {
+        parameters: {
+            query: {
+                /** @description One of the grant's paths, exactly as granted. */
+                path: string;
+            };
+            header: {
+                /** @description A number that goes up with every request on this grant. */
+                "X-1Claw-Job-Counter": number;
+                /** @description ECDSA P-256 / SHA-256 signature, raw r||s (64 bytes), base64url, over the request (see the job-grants description). */
+                "X-1Claw-Job-Signature": string;
+            };
+            path: {
+                grant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description path, value, type, version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A key-type secret, or a secret that is not text */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A missing or wrong counter or signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The grant expired, was revoked, or does not cover that path or action; or the user requires their own passkey */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such grant or the wrong token; or no secret at that path */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The counter was already used, or no reads are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    job_write_secret: {
+        parameters: {
+            query: {
+                /** @description One of the grant's paths, exactly as granted. */
+                path: string;
+            };
+            header: {
+                /** @description A number that goes up with every request on this grant. */
+                "X-1Claw-Job-Counter": number;
+                /** @description ECDSA P-256 / SHA-256 signature, raw r||s (64 bytes), base64url, over the request (see the job-grants description). */
+                "X-1Claw-Job-Signature": string;
+            };
+            path: {
+                grant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 1 byte to 64 KB of text. */
+                    value: string;
+                    /** @default password */
+                    type?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description path, version, type */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An invalid body or value, or a key-type secret */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A missing or wrong counter or signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The grant expired, was revoked, or does not cover that path or action */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such grant or the wrong token */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The counter was already used, or no writes are left */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
