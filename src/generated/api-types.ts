@@ -15159,6 +15159,11 @@ export interface paths {
          *     (default 600); up to 20 reads and 10 writes (defaults 10 and 5); 10 live grants per connection.
          *     Key-type secrets (`private_key`, `ssh_key`) are refused. A user who requires their own passkey for
          *     every vault read gets no job grants (403).
+         *
+         *     A grant only narrows what the connection already allows: every path must be one an agent of this
+         *     connection can `read` itself (and `write`, for a write grant) under its own policies. A path the agent
+         *     may only `use`, such as a site password the customer approved for a hosted Browser Bridge setup, is
+         *     refused (403); the customer was told your app never sees it.
          */
         post: operations["create_job_grant"];
         delete?: never;
