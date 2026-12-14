@@ -79,6 +79,22 @@ export class SecretsResource {
     }
 
     /**
+     * Put back a secret deleted in the last 7 days: every version the delete
+     * removed, unchanged. Needs the same access as the delete. Fails with 409
+     * when something has been stored at the path since, and 404 once the 7
+     * days have passed.
+     */
+    async restore(
+        vaultId: string,
+        key: string,
+    ): Promise<OneclawResponse<{ path: string; versions_restored: number }>> {
+        return this.http.request<{ path: string; versions_restored: number }>(
+            "POST",
+            `/v1/vaults/${vaultId}/secret-restore/${key}`,
+        );
+    }
+
+    /**
      * List secret keys (metadata only, no plaintext values).
      *
      * One entry per stored version unless `options.latest` is set, in which

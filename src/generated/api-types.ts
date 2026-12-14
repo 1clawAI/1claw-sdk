@@ -1156,6 +1156,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/vaults/{vault_id}/secret-restore/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a deleted secret
+         * @description Puts back a secret deleted in the last 7 days: every version the delete removed, unchanged.
+         *     Needs what the delete needed (write on the path, and the organization's `secret.delete`
+         *     approval rule if it has one). Answers 409 when something has been stored at the path since,
+         *     so a restore never replaces a newer value, and 404 when nothing deleted there is still
+         *     inside the 7 days. Secrets deleted before 2026-12-14 cannot be restored.
+         */
+        post: operations["restoreSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/vaults/{vault_id}/secret-versions/{path}": {
         parameters: {
             query?: never;
@@ -9303,6 +9327,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/scan/repos/{id}/fix-pr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a fix pull request
+         * @description Asks Scan to open a pull request that upgrades the repository's vulnerable dependencies to the
+         *     smallest versions that fix them. Owner or admin only, with a strong confirmation in the
+         *     `X-Auth-Confirm` header, and not available to connected MCP clients. The repository must have the
+         *     separate 1Claw Scan Fixes GitHub App installed. Only manifests and lockfiles are changed
+         *     (`package.json`, `package-lock.json`, `pnpm-lock.yaml`, pinned `requirements*.txt` lines); install
+         *     scripts are never run, and nothing is merged. Upgrades that cannot be made are listed in `skipped`
+         *     with a reason.
+         */
+        post: operations["requestScanFixPr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/fix-prs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List fix pull requests
+         * @description Recent fix pull requests Scan was asked to open and how each ended.
+         */
+        get: operations["listScanFixPrs"];
+        put?: never;
+        /**
+         * Open fix pull requests for many repositories
+         * @description Opens a fix pull request for each repository that has a dependency one can upgrade, with a single
+         *     confirmation for the whole batch. Leave `repo_ids` out for every repository in the organization.
+         *     With `dry_run: true` nothing is changed and no confirmation is needed: the answer lists the
+         *     repositories a fix would start for (`ready`) and the ones it would leave out, each with a `code`
+         *     and a reason (`skipped`). Without it, the same lists come back as `started` and `skipped`.
+         *     A repository is skipped when it has nothing to upgrade, is a private (enclave) repository, has a
+         *     fix being prepared, already has a pull request from Scan for the same upgrades, or does not have
+         *     the 1Claw Scan Fixes app installed. At most 25 fixes start per request. Owner or admin only, and
+         *     not available to connected MCP clients.
+         */
+        post: operations["requestScanFixPrs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/fixes/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fix job claims a request (internal) */
+        post: operations["claimScanFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/fixes/{id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fix job returns changed manifests (internal) */
+        post: operations["submitScanFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/fixes/{id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fix job reports a failure (internal) */
+        post: operations["failScanFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/oauth/consents/{app_id}": {
         parameters: {
             query?: never;
@@ -15625,6 +15758,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A repository a batch opens a fix pull request for. */
+        ScanBatchFixRepo: {
+            /** Format: uuid */
+            repo_id?: string;
+            /** @description The repository's full name. */
+            repo?: string;
+            upgrades?: {
+                file_path?: string;
+                package?: string;
+                from?: string;
+                to?: string;
+            }[];
+            /**
+             * Format: uuid
+             * @description Set once the fix has been started. Absent on a dry run.
+             */
+            fix_id?: string;
+        };
         MyReferralsResponse: {
             /**
              * @description The caller's referral code, created on first read.
@@ -22059,6 +22210,8 @@ export interface components {
             persistent_volume: boolean;
         };
         RuntimeResponse: {
+            /** @description True when a newer image has been seen for the image this runtime is on, so a restart would move it to the newer one. Present on a single-runtime read. Nothing restarts a runtime because of this. */
+            outdated?: boolean;
             /** @description 1Claw Scan repositories linked to this runtime or its agent, with what is open in each. Present only on a single-runtime read or a start, and only when a repository is linked. Advisory; nothing is blocked. */
             scan?: {
                 /** Format: uuid */
@@ -25618,7 +25771,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Secret deleted */
+            /** @description Secret deleted. It can be put back for 7 days with `POST /v1/vaults/{vault_id}/secret-restore/{path}`. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -25626,6 +25779,49 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    restoreSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault_id: components["parameters"]["VaultId"];
+                /** @description Secret path (e.g. "db/credentials") */
+                path: components["parameters"]["SecretPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        path?: string;
+                        /** @description How many versions came back. */
+                        versions_restored?: number;
+                    };
+                };
+            };
+            /** @description No write access to the path */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            /** @description A secret is stored at this path now */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     listSecretVersions: {
@@ -35974,6 +36170,32 @@ export interface operations {
                             /** @description The Monday security posture email. Default true. */
                             weekly?: boolean;
                         };
+                        /** @description Alerts to a Slack channel. The webhook URL is never returned. */
+                        slack?: {
+                            /** @description Whether a Slack incoming webhook is stored. */
+                            connected?: boolean;
+                            /** @description The stored webhook URL's last four characters. */
+                            hint?: string | null;
+                            /**
+                             * @description What is posted when a scan finds something for the first time. Default `critical`.
+                             * @enum {string}
+                             */
+                            alerts?: "off" | "critical" | "high";
+                            /** @description The Monday posture summary. Default true. */
+                            weekly?: boolean;
+                            /**
+                             * Format: date-time
+                             * @description When Slack last accepted a message.
+                             */
+                            last_ok_at?: string | null;
+                            /** @description Why Slack refused the last message, if it did (for example a removed webhook). */
+                            last_error?: string | null;
+                        };
+                        /** @description Whether Scan may open fix pull requests for the organization. */
+                        fix_prs?: {
+                            /** @description Default true. When false, fix pull request routes answer 403. */
+                            enabled?: boolean;
+                        };
                     };
                 };
             };
@@ -35989,6 +36211,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    fix_prs?: {
+                        /**
+                         * @description Switch fix pull requests on or off for the organization. Off takes effect at
+                         *     once. On needs strong step-up (`X-Auth-Confirm`, purpose `scan.repo.fix`).
+                         */
+                        enabled?: boolean;
+                    };
+                    /**
+                     * @description Alerts to a Slack channel. Messages carry what the emails carry: counts, each
+                     *     finding's rule or package and its file, never code.
+                     */
+                    slack?: {
+                        /**
+                         * @description A Slack incoming-webhook URL (`https://hooks.slack.com/services/T…/B…/…`);
+                         *     no other host is accepted. Scan posts a message to it first and saves it
+                         *     only if Slack accepts. Stored encrypted and never returned. Needs strong
+                         *     step-up (`X-Auth-Confirm`, purpose `scan.settings.slack`).
+                         */
+                        webhook_url?: string;
+                        /** @description `true` forgets the stored webhook. Not together with `webhook_url`. */
+                        disconnect?: boolean;
+                        /** @enum {string} */
+                        alerts?: "off" | "critical" | "high";
+                        weekly?: boolean;
+                    };
                     /** @description Which emails the organization's owners and admins (with a verified address) get from Scan. */
                     email?: {
                         /**
@@ -37251,6 +37498,277 @@ export interface operations {
         };
     };
     failScanRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    requestScanFixPr: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Step-up confirmation for purpose `scan.repo.fix`. */
+                "X-Auth-Confirm": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description `high` (default) upgrades critical and high findings; `all` upgrades every severity.
+                     * @enum {string}
+                     */
+                    severity?: "high" | "all";
+                    /** @description Only these packages. Omit for every package at that severity. */
+                    packages?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The fix is being prepared. Poll `GET /v1/scan/fix-prs`. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        /** Format: uuid */
+                        repo_id?: string;
+                        repo_full_name?: string;
+                        /** @enum {string} */
+                        status?: "queued" | "claimed" | "opened" | "no_change" | "failed";
+                        /** @description What was asked for: file_path, package, from, to. */
+                        upgrades?: Record<string, never>[];
+                        /** @description The upgrades that were made. */
+                        applied?: Record<string, never>[] | null;
+                        /** @description Upgrades left out, each with a package and a reason. */
+                        skipped?: Record<string, never>[] | null;
+                        pr_number?: number | null;
+                        pr_url?: string | null;
+                        error?: string | null;
+                        /** Format: date-time */
+                        created_at?: string;
+                        /** Format: date-time */
+                        finished_at?: string | null;
+                    };
+                };
+            };
+            /** @description Nothing here can be upgraded by a fix pull request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner or admin, a connected MCP client, or fix pull requests are switched off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Fixes app is not installed on the repository, or a fix is already being prepared */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fix pull requests are not set up */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listScanFixPrs: {
+        parameters: {
+            query?: {
+                repo_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first, at most 50 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description False until fix pull requests are set up. */
+                        available?: boolean;
+                        /** @description False when the organization has switched fix pull requests off. */
+                        enabled?: boolean;
+                        /** @description Where to install the 1Claw Scan Fixes app. */
+                        install_url?: string | null;
+                        fixes?: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** Format: uuid */
+                            repo_id?: string;
+                            repo_full_name?: string;
+                            /** @enum {string} */
+                            status?: "queued" | "claimed" | "opened" | "no_change" | "failed";
+                            /** @description What was asked for: file_path, package, from, to. */
+                            upgrades?: Record<string, never>[];
+                            /** @description The upgrades that were made. */
+                            applied?: Record<string, never>[] | null;
+                            /** @description Upgrades left out, each with a package and a reason. */
+                            skipped?: Record<string, never>[] | null;
+                            pr_number?: number | null;
+                            pr_url?: string | null;
+                            error?: string | null;
+                            /** Format: date-time */
+                            created_at?: string;
+                            /** Format: date-time */
+                            finished_at?: string | null;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    requestScanFixPrs: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Step-up confirmation for purpose `scan.repo.fix`. Required unless `dry_run` is true. */
+                "X-Auth-Confirm"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Only these repositories. Omit for every repository with something to upgrade. */
+                    repo_ids?: string[];
+                    /**
+                     * @description `high` (default) upgrades critical and high findings; `all` upgrades every severity.
+                     * @enum {string}
+                     */
+                    severity?: "high" | "all";
+                    /** @description Report what would happen and change nothing. */
+                    dry_run?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description What was started (or, on a dry run, what would be) and what was left out */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dry_run?: boolean;
+                        /** @description Dry run only. Repositories a fix would start for. */
+                        ready?: components["schemas"]["ScanBatchFixRepo"][];
+                        /** @description Repositories a fix was started for. Poll `GET /v1/scan/fix-prs`. */
+                        started?: components["schemas"]["ScanBatchFixRepo"][];
+                        skipped?: {
+                            /** Format: uuid */
+                            repo_id?: string;
+                            repo?: string;
+                            /** @enum {string} */
+                            code?: "no_upgrades" | "private" | "in_progress" | "already_open" | "app_not_installed" | "over_limit" | "not_found" | "failed";
+                            reason?: string;
+                            /** @description The open pull request */
+                            url?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description No repository has anything a fix pull request can upgrade */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner or admin, a connected MCP client, or fix pull requests are switched off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fix pull requests are not set up */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    claimScanFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A read-only token for the one repository and the upgrades to make */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submitScanFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Checked; the pull request was opened, or nothing changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    failScanFix: {
         parameters: {
             query?: never;
             header?: never;
@@ -47068,6 +47586,8 @@ export interface operations {
                              * @description When the running image last changed. A runtime keeps its image until it is restarted
                              */
                             image_updated_at?: string;
+                            /** @description True when a newer image has been seen for the image this runtime is on, so a restart would move it to the newer one. Nothing restarts a runtime because of this */
+                            outdated?: boolean;
                             /** Format: date-time */
                             created_at?: string;
                         }[];
