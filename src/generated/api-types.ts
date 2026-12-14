@@ -36800,6 +36800,8 @@ export interface operations {
                 ai?: "real" | "false_positive" | "accepted" | "unsure" | "none";
                 /** @description Text to find in the file path, message or rule id */
                 q?: string;
+                /** @description `exclude`: only findings in what ships. `only`: only findings in development dependencies (packages used to build and test) */
+                dev?: "exclude" | "only";
                 limit?: number;
                 offset?: number;
             };
@@ -36832,6 +36834,8 @@ export interface operations {
                 ai?: "real" | "false_positive" | "accepted" | "unsure" | "none";
                 /** @description Text to find in the file path, message or rule id */
                 q?: string;
+                /** @description `exclude`: only findings in what ships. `only`: only findings in development dependencies (packages used to build and test) */
+                dev?: "exclude" | "only";
                 limit?: number;
             };
             header?: never;
@@ -37436,6 +37440,10 @@ export interface operations {
                             installed_version?: string | null;
                             fixed_version?: string | null;
                             advisory_id?: string | null;
+                            /** @description The advisory is in CISA's catalog of vulnerabilities known to be exploited. */
+                            exploited?: boolean;
+                            /** @description The package is only used to build and test the project; it is not part of what ships. */
+                            dev_only?: boolean;
                             /** @enum {string|null} */
                             ai_verdict?: "real" | "false_positive" | "accepted" | "unsure" | null;
                             ai_reason?: string | null;
