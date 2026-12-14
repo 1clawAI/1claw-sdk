@@ -15950,6 +15950,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Days to fix an open finding, by severity, counted from when Scan first found it. 0 means no deadline. Defaults: critical 7, high 30, medium 90, low 180. */
+        ScanSlaDays: {
+            critical?: number;
+            high?: number;
+            medium?: number;
+            low?: number;
+        };
         /** @description A repository a batch opens a fix pull request for. */
         ScanBatchFixRepo: {
             /** Format: uuid */
@@ -36388,6 +36395,8 @@ export interface operations {
                             /** @description Default true. When false, fix pull request routes answer 403. */
                             enabled?: boolean;
                         };
+                        sla?: components["schemas"]["ScanSlaDays"];
+                        sla_defaults?: components["schemas"]["ScanSlaDays"];
                     };
                 };
             };
@@ -36403,6 +36412,13 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Days to fix by severity, only the ones to change, such as `{"high": 14}`. Each a whole number from 0 (no deadline) to 365. */
+                    sla?: {
+                        critical?: number;
+                        high?: number;
+                        medium?: number;
+                        low?: number;
+                    };
                     fix_prs?: {
                         /**
                          * @description Switch fix pull requests on or off for the organization. Off takes effect at
@@ -36802,6 +36818,8 @@ export interface operations {
                 q?: string;
                 /** @description `exclude`: only findings in what ships. `only`: only findings in development dependencies (packages used to build and test) */
                 dev?: "exclude" | "only";
+                /** @description `true`: only findings past their fix-by date. `false`: only the rest, including findings with no deadline */
+                overdue?: "true" | "false";
                 limit?: number;
                 offset?: number;
             };
@@ -36836,6 +36854,8 @@ export interface operations {
                 q?: string;
                 /** @description `exclude`: only findings in what ships. `only`: only findings in development dependencies (packages used to build and test) */
                 dev?: "exclude" | "only";
+                /** @description `true`: only findings past their fix-by date. `false`: only the rest, including findings with no deadline */
+                overdue?: "true" | "false";
                 limit?: number;
             };
             header?: never;
@@ -37139,6 +37159,12 @@ export interface operations {
                             open_high?: number;
                             open_high_over_30d?: number;
                             oldest_open_high_days?: number;
+                            /** @description Open findings in what ships past their fix-by date */
+                            overdue?: number;
+                            /** @description Of those */
+                            overdue_high?: number;
+                            /** @description Open findings in what ships that fall due in the next 7 days */
+                            due_7d?: number;
                         };
                         weeks?: {
                             /**
@@ -37449,6 +37475,11 @@ export interface operations {
                             exploited?: boolean;
                             /** @description The package is only used to build and test the project; it is not part of what ships. */
                             dev_only?: boolean;
+                            /**
+                             * Format: date-time
+                             * @description When it should be fixed by: first seen plus the organization's days for its severity. Null when it has no deadline (fixed, dismissed, info, or 0 days).
+                             */
+                            due_at?: string | null;
                             /** @description The fix pull request Scan opened for this finding's package: an open one first, otherwise a merged one. A closed one is not linked. */
                             fix_pr_number?: number | null;
                             fix_pr_url?: string | null;
