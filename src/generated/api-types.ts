@@ -15131,6 +15131,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/platform/connections/{connection_id}/approval-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a connected user to approve something your app is about to do, confirmed with their passkey.
+         * @description For actions your app carries out itself and wants a person's explicit yes for: pairing an
+         *     extension, raising a limit, deleting an account. Send the returned `approve_url` to the user and
+         *     show `user_code` beside it. The 1claw.co page names your app and shows `summary` word for word;
+         *     the user confirms with their passkey (created at their first approval, shared with reveals and
+         *     delegation for this connection) and is emailed a record. Poll
+         *     `GET .../approval-requests/{request_id}` for the outcome, then call `.../consume` at the moment
+         *     you act and go ahead only if it answers 200.
+         *
+         *     1Claw records the decision. It does not carry out or enforce the action. `summary` cannot be
+         *     changed after the request is made and may not contain links or markup. At most 5 open requests
+         *     per connection; each expires after 10 minutes.
+         */
+        post: operations["create_approval_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/approval-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The outcome of an approval request: pending, approved, denied or expired. */
+        get: operations["get_approval_request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/connections/{connection_id}/approval-requests/{request_id}/consume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Spend an approval, once, at the moment your app carries out the action.
+         * @description Answers 200 exactly once for an approved request, within 15 minutes of the approval. A second
+         *     call, a request that was denied, expired or is still pending, and an approval older than 15
+         *     minutes all answer 409. Act only on 200.
+         */
+        post: operations["consume_approval_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/action-approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a connected user is asked to approve, with the WebAuthn options. Public; the link token is the credential. */
+        get: operations["get_action_approval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/action-approvals/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve with the user's passkey. Public; the link token is the credential. */
+        post: operations["approve_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/action-approvals/{id}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny the request. Public; the link token is the credential. */
+        post: operations["deny_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reveal-approvals/{id}": {
         parameters: {
             query?: never;
@@ -48519,6 +48639,245 @@ export interface operations {
             };
             /** @description Not this app's request on this connection */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_approval_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description A short label for your own records: lower-case letters, digits, '.', '-' and '_'.
+                     * @example account.delete
+                     */
+                    action: string;
+                    /**
+                     * @description What the user is approving, in plain words. Shown to them exactly as sent.
+                     * @example Delete your Sentinel account and everything in it
+                     */
+                    summary: string;
+                };
+            };
+        };
+        responses: {
+            /** @description request_id, connection_id, action, summary, status (pending), user_code, approve_url (for the user only), interval, expires_in */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An invalid action, a summary outside 8 to 300 characters or containing a link or markup, or a user with no email address */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not one of this app's connections */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The connection is disconnected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 5 requests are already open for this connection */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_approval_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description request_id, connection_id, action, summary, status, created_at, expires_at, decided_at, consumed_at */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not this app's request */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    consume_approval_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description request_id, action, summary, status (approved), consumed (true) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not this app's request */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No unused approval */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_action_approval: {
+        parameters: {
+            query: {
+                t: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description status, platform_name, summary, user_code, requester_ip, expires_at; while pending also needs_enrollment and webauthn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such request, or the wrong token */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                    /** @description A new passkey */
+                    registration?: Record<string, never>;
+                    /** @description An assertion from the passkey already enrolled. */
+                    assertion?: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description status (approved), enrolled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such request, or the wrong token */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No longer waiting for a decision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deny_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    t: string;
+                };
+            };
+        };
+        responses: {
+            /** @description status (denied) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such request, or the wrong token */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No longer waiting for a decision */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
