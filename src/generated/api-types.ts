@@ -37056,6 +37056,8 @@ export interface operations {
                     /** @enum {string|null} */
                     verdict?: "real" | "false_positive" | "accepted" | null;
                     reason?: string;
+                    /** @description Only with `accepted`: put the finding back in needs-review after this many days, with its reason kept. Omit to accept for good. An accepted finding with no fix also comes back when a fix is released. */
+                    review_in_days?: number;
                     ids?: string[];
                     filter?: {
                         rule_id?: string;
@@ -37511,12 +37513,21 @@ export interface operations {
                     /** @enum {string|null} */
                     verdict?: "real" | "false_positive" | "accepted" | null;
                     reason?: string;
+                    /** @description Only with `accepted`: put the finding back in needs-review after this many days, with its reason kept. Omit to accept for good. An accepted finding with no fix also comes back when a fix is released. */
+                    review_in_days?: number;
                 };
             };
         };
         responses: {
-            /** @description Updated finding */
+            /** @description Updated finding. `human_until` is the review date, if one was set; `reopened_at` and `reopened_why` are set on a finding whose verdict was cleared because that date passed or a fix appeared. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A dismissal without a reason, or review_in_days outside 1 to 365 or with a verdict other than accepted */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
