@@ -36903,6 +36903,9 @@ export interface operations {
                             /** @description Findings that stay open after the upgrade */
                             no_fix?: number;
                             severity?: string;
+                            /** @description An open fix pull request Scan opened that already makes this upgrade. A new fix request skips it. */
+                            open_pr_number?: number | null;
+                            open_pr_url?: string | null;
                         }[];
                     };
                 };
@@ -37446,6 +37449,14 @@ export interface operations {
                             exploited?: boolean;
                             /** @description The package is only used to build and test the project; it is not part of what ships. */
                             dev_only?: boolean;
+                            /** @description The fix pull request Scan opened for this finding's package: an open one first, otherwise a merged one. A closed one is not linked. */
+                            fix_pr_number?: number | null;
+                            fix_pr_url?: string | null;
+                            /**
+                             * @description Null for a pull request opened before Scan tracked its state.
+                             * @enum {string|null}
+                             */
+                            fix_pr_state?: "open" | "merged" | null;
                             /** @enum {string|null} */
                             ai_verdict?: "real" | "false_positive" | "accepted" | "unsure" | null;
                             ai_reason?: string | null;
@@ -37854,6 +37865,11 @@ export interface operations {
                             skipped?: Record<string, never>[] | null;
                             pr_number?: number | null;
                             pr_url?: string | null;
+                            /**
+                             * @description Where the pull request stands on GitHub, kept current from its webhook. Null before Scan tracked it.
+                             * @enum {string|null}
+                             */
+                            pr_state?: "open" | "merged" | "closed" | null;
                             error?: string | null;
                             /** Format: date-time */
                             created_at?: string;
