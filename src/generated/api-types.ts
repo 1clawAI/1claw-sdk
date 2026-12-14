@@ -37476,6 +37476,11 @@ export interface operations {
                             /** @description The package is only used to build and test the project; it is not part of what ships. */
                             dev_only?: boolean;
                             /**
+                             * @description For a JavaScript, Go or Rust dependency: imported when the repository's code imports the package, indirect when another package brings it in. Null where Scan cannot tell. Findings that are imported sort first within a severity.
+                             * @enum {string|null}
+                             */
+                            reach?: "imported" | "indirect" | null;
+                            /**
                              * Format: date-time
                              * @description When it should be fixed by: first seen plus the organization's days for its severity. Null when it has no deadline (fixed, dismissed, info, or 0 days).
                              */
