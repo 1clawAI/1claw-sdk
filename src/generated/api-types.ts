@@ -8800,7 +8800,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List repositories with open-finding counts */
+        /**
+         * List repositories with open-finding counts
+         * @description Each repository carries `checks_behind`: true when its last successful scan ran with older checks than Scan has now (a rescan adds what the new checks find), always false for private repositories; `languages`, files per language from the last scan as `[{name, files}]` largest first (null before one); and `ecosystems`, the package ecosystems in its inventory.
+         */
         get: operations["listScanRepos"];
         put?: never;
         post?: never;
@@ -8847,6 +8850,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/scan/repos/{id}/branch-scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan a pushed branch before review
+         * @description Looks up the branch's current commit on GitHub and scans it. Only the findings the branch adds over
+         *     the default branch are reported, on the run as `pr_findings`; the repository's findings are left as
+         *     they are and nothing is posted to GitHub. Shares the daily limit with pull request scans.
+         */
+        post: operations["scanBranch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/scan/runs": {
         parameters: {
             query?: never;
@@ -8873,7 +8898,7 @@ export interface paths {
         };
         /**
          * List findings
-         * @description Sorted by severity. `review=needs_review` is the default view (no person's verdict yet).
+         * @description Sorted by severity. `review=needs_review` is the default view: no person's verdict yet, leaving out info-level notes unless `severity=info` asks for them.
          */
         get: operations["listScanFindings"];
         put?: never;
@@ -9052,12 +9077,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List remembered dismissals
-         * @description The dismissals this organization asked Scan to apply to new findings, each for one rule in one repository.
+         * List rule settings
+         * @description The rule settings Scan applies by itself: each dismisses one rule's findings, or (`action: downgrade`) shows them as info and out of review, in one repository or (`repo_id` null) in every repository of the organization.
          */
         get: operations["listScanDismissalRules"];
         put?: never;
-        post?: never;
+        /**
+         * Set a rule for every repository
+         * @description Dismiss one rule's findings, or downgrade them to info (listed, but out of review and the severity
+         *     counts), in every repository of the organization, now and in later scans. Never changes a secret,
+         *     critical or high finding. Owner or admin only, from the dashboard (refused to MCP clients), with a
+         *     strong step-up in `X-Auth-Confirm`. A second setting for the same rule replaces the first.
+         */
+        post: operations["setScanOrgRule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9075,8 +9107,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Stop a remembered dismissal
-         * @description Findings it already dismissed stay dismissed; new findings of the rule are shown again.
+         * Stop a rule setting
+         * @description Findings it already dismissed stay dismissed; new findings of the rule are shown again. Findings it downgraded go back to the severity the scanner gave them.
          */
         delete: operations["deleteScanDismissalRule"];
         options?: never;
@@ -36858,6 +36890,62 @@ export interface operations {
             };
         };
     };
+    scanBranch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description A pushed branch other than the default branch */
+                    branch: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        run_id: string;
+                        branch: string;
+                        /** @description The commit being scanned */
+                        head_sha: string;
+                    };
+                };
+            };
+            /** @description Not a branch name, the default branch, scanning switched off, or a private-mode repository */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such repository, or GitHub has no such branch */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The repository's daily limit of branch and pull request scans is reached */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listScanRuns: {
         parameters: {
             query?: {
@@ -36873,7 +36961,8 @@ export interface operations {
             /**
              * @description Runs, newest first. A pull request run has `trigger: pull_request`, `pr_number`, and
              *     `pr_findings` (the findings the pull request introduces); its `counts.new` is that number
-             *     and it changes nothing in the repository's findings.
+             *     and it changes nothing in the repository's findings. A branch run has `trigger: branch`,
+             *     `pr_number: 0`, `branch`, and `pr_findings` in the same shape.
              */
             200: {
                 headers: {
@@ -37280,13 +37369,21 @@ export interface operations {
                         rules?: {
                             /** Format: uuid */
                             id?: string;
-                            /** Format: uuid */
-                            repo_id?: string;
-                            repo_full_name?: string;
-                            tool?: string;
+                            /**
+                             * Format: uuid
+                             * @description Null for every repository.
+                             */
+                            repo_id?: string | null;
+                            repo_full_name?: string | null;
+                            tool?: string | null;
                             rule_id?: string;
                             /** @enum {string} */
-                            verdict?: "false_positive" | "accepted";
+                            action?: "dismiss" | "downgrade";
+                            /**
+                             * @description Set for a dismissal.
+                             * @enum {string|null}
+                             */
+                            verdict?: "false_positive" | "accepted" | null;
                             reason?: string;
                             /** Format: uuid */
                             created_by?: string;
@@ -37298,6 +37395,61 @@ export interface operations {
                         }[];
                     };
                 };
+            };
+        };
+    };
+    setScanOrgRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rule_id: string;
+                    /** @description Leave out to match the rule from any tool. */
+                    tool?: string;
+                    /** @enum {string} */
+                    action: "dismiss" | "downgrade";
+                    /**
+                     * @description Required for dismiss; not allowed for downgrade.
+                     * @enum {string}
+                     */
+                    verdict?: "false_positive" | "accepted";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved and applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        /** @description Open findings changed now. */
+                        changed?: number;
+                    };
+                };
+            };
+            /** @description Missing reason, or an action and verdict that do not go together */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner or admin, an MCP client, or no step-up */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -37574,6 +37726,8 @@ export interface operations {
                              * @enum {string|null}
                              */
                             fix_pr_state?: "open" | "merged" | null;
+                            /** @description Set when a rule setting shows this finding as info: the severity the scanner gave it. */
+                            downgraded_from?: string | null;
                             /** @enum {string|null} */
                             ai_verdict?: "real" | "false_positive" | "accepted" | "unsure" | null;
                             ai_reason?: string | null;
