@@ -36427,7 +36427,7 @@ export interface operations {
                     fix_prs?: {
                         /**
                          * @description Switch fix pull requests on or off for the organization. Off takes effect at
-                         *     once. On needs strong step-up (`X-Auth-Confirm`, purpose `scan.repo.fix`).
+                         *     once. On needs strong step-up (`X-Auth-Confirm`, purpose `scan.fix.enable`).
                          */
                         enabled?: boolean;
                     };
@@ -37784,7 +37784,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Step-up confirmation for purpose `scan.repo.fix`. */
+                /** @description Step-up confirmation for purpose `scan.fix.repo:{id}`, good for this repository only. */
                 "X-Auth-Confirm": string;
             };
             path: {
@@ -37926,7 +37926,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Step-up confirmation for purpose `scan.repo.fix`. Required unless `dry_run` is true. */
+                /** @description Step-up confirmation for purpose `scan.fix.batch:{plan_hash}`: the `confirm_purpose` a dry run with the same `repo_ids` returned. It confirms exactly that plan; if the plan has changed since, run the dry run again. Required unless `dry_run` is true. */
                 "X-Auth-Confirm"?: string;
             };
             path?: never;
