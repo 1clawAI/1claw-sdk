@@ -1156,6 +1156,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/vaults/{vault_id}/secret-deletes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List deletes that can still be restored
+         * @description The deletes in this vault that can still be put back with `POST .../secret-restore/{path}`:
+         *     each path's newest delete in the last 7 days with nothing stored there since, when it
+         *     happened, and who did it. Only paths the caller could restore are listed. Names and times
+         *     only, never a value. At most 200, newest first. Agent tokens cannot list them (403), as
+         *     they cannot restore.
+         */
+        get: operations["listRecentDeletes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/vaults/{vault_id}/secret-restore/{path}": {
         parameters: {
             query?: never;
@@ -22416,6 +22440,11 @@ export interface components {
         RuntimeResponse: {
             /** @description True when a newer image has been seen for the image this runtime is on, so a restart would move it to the newer one. Present on a single-runtime read. Nothing restarts a runtime because of this. */
             outdated?: boolean;
+            /**
+             * Format: date-time
+             * @description When the running image last changed. A runtime keeps its image until it is restarted. Absent until the first change is recorded.
+             */
+            image_updated_at?: string;
             /** @description 1Claw Scan repositories linked to this runtime or its agent, with what is open in each. Present only on a single-runtime read or a start, and only when a repository is linked. Advisory; nothing is blocked. */
             scan?: {
                 /** Format: uuid */
@@ -25977,6 +26006,53 @@ export interface operations {
         responses: {
             /** @description Secret deleted. It can be put back for 7 days with `POST /v1/vaults/{vault_id}/secret-restore/{path}`. */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listRecentDeletes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vault_id: components["parameters"]["VaultId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restorable deletes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example 7 */
+                        window_days?: number;
+                        deletes?: {
+                            path?: string;
+                            /** Format: date-time */
+                            deleted_at?: string;
+                            /** Format: date-time */
+                            restorable_until?: string;
+                            versions?: number;
+                            deleted_by?: {
+                                /** @enum {string} */
+                                type?: "user" | "agent" | "system";
+                                /** Format: uuid */
+                                id?: string;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description An agent token, or no access to the vault */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48828,6 +48904,8 @@ export interface operations {
                     /** @default 5 */
                     max_writes?: number;
                     label?: string;
+                    /** @description Metadata keys the holder may set when it writes (a write grant only). A write always keeps the secret's other metadata. `written_by` and `job_grant_id` are the vault's own and cannot be named. */
+                    metadata_keys?: string[];
                 };
             };
         };
@@ -49019,6 +49097,10 @@ export interface operations {
                     value: string;
                     /** @default password */
                     type?: string;
+                    /** @description Values for keys the grant named in `metadata_keys`: a string of at most 1 KB, a number, true/false or null. Any other key is refused (400). The secret's existing metadata is kept; the vault also records `written_by` and `job_grant_id`. */
+                    metadata?: {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

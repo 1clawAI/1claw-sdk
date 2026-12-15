@@ -95,6 +95,26 @@ export class SecretsResource {
     }
 
     /**
+     * The deletes in a vault that can still be restored: each path's newest
+     * delete in the last 7 days, when, and who did it. Only paths you could
+     * restore are listed. Names and times only, never a value.
+     */
+    async listDeleted(vaultId: string): Promise<
+        OneclawResponse<{
+            deletes: Array<{
+                path: string;
+                deleted_at: string;
+                restorable_until: string;
+                versions: number;
+                deleted_by: { type: "user" | "agent" | "system"; id: string } | null;
+            }>;
+            window_days: number;
+        }>
+    > {
+        return this.http.request("GET", `/v1/vaults/${vaultId}/secret-deletes`);
+    }
+
+    /**
      * List secret keys (metadata only, no plaintext values).
      *
      * One entry per stored version unless `options.latest` is set, in which

@@ -65,7 +65,11 @@ export async function jobAccessRequest<T = unknown>(
     method: "GET" | "PUT",
     path: string,
     counter: number,
-    body?: { value: string; type?: string },
+    /**
+     * For a write. `metadata` sets only keys the grant named in
+     * `metadata_keys`; the secret's other metadata is kept.
+     */
+    body?: { value: string; type?: string; metadata?: Record<string, string | number | boolean | null> },
 ): Promise<JobAccessResult<T>> {
     const text = method === "PUT" ? JSON.stringify(body ?? {}) : "";
     const message = await jobSigningMessage(access.grantId, method, path, counter, text);

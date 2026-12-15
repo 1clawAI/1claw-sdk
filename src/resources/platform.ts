@@ -159,6 +159,13 @@ export interface ConnectionRuntimeResponse {
     status: string;
     keep_warm?: boolean;
     persistent_volume?: boolean;
+    /** When the running image last changed. A runtime keeps its image until restarted. */
+    image_updated_at?: string;
+    /**
+     * True when a newer image has been seen for the image this runtime is on,
+     * so a restart would move it to the newer one. Nothing restarts it for you.
+     */
+    outdated?: boolean;
 }
 
 export interface ConnectionRuntimeLogsResponse {
@@ -410,6 +417,8 @@ export interface JobGrant {
     paths: string[];
     permissions: Array<"read" | "write">;
     label: string | null;
+    /** Metadata keys the holder may set on a write. */
+    metadata_keys: string[];
     status: "active" | "expired" | "revoked";
     reads_left: number;
     writes_left: number;
@@ -1476,6 +1485,11 @@ export class PlatformResource {
             max_reads?: number;
             max_writes?: number;
             label?: string;
+            /**
+             * Up to 10 metadata keys the holder may set when it writes. A
+             * write always keeps the secret's other metadata.
+             */
+            metadata_keys?: string[];
         },
     ): Promise<OneclawResponse<JobGrant & { token: string; access_url: string }>> {
         return this.http.request(

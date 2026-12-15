@@ -978,6 +978,23 @@ describe("PlatformResource connection runtimes", () => {
     });
 });
 
+describe("Sentinel feedback 12-15", () => {
+    it("secrets.listDeleted GETs the vault's recent deletes", async () => {
+        globalThis.fetch = mockFetch(200, { deletes: [], window_days: 7 });
+        await new SecretsResource(makeHttp()).listDeleted("v1");
+        expect(lastCall().url).toBe(`${BASE}/v1/vaults/v1/secret-deletes`);
+        expect(lastCall().init.method).toBe("GET");
+    });
+
+    it("createJobGrant sends metadata_keys", async () => {
+        globalThis.fetch = mockFetch(201, { grant_id: "g", token: "t", access_url: "u" });
+        await new PlatformResource(makeHttp()).createJobGrant("c1", {
+            paths: ["logins/1"], permissions: ["write"], public_key: "k", metadata_keys: ["job"],
+        });
+        expect(JSON.parse(String(lastCall().init.body)).metadata_keys).toEqual(["job"]);
+    });
+});
+
 describe("Sentinel feedback 12-07", () => {
     it("secrets.list passes latest=true only when asked", async () => {
         globalThis.fetch = mockFetch(200, { secrets: [] });

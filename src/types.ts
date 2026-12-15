@@ -3044,6 +3044,13 @@ export interface RuntimeResponse {
     shell_access_enabled?: boolean;
     shell_auth_policy?: string;
     shell_max_session_minutes?: number;
+    /** When the running image last changed. A runtime keeps its image until restarted. */
+    image_updated_at?: string;
+    /**
+     * True when a newer image has been seen for the image this runtime is on,
+     * so a restart would move it to the newer one. Present on a single read.
+     */
+    outdated?: boolean;
     created_at: string;
     updated_at: string;
 }
