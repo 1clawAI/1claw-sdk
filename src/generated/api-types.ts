@@ -37735,6 +37735,14 @@ export interface operations {
                             fix_pr_state?: "open" | "merged" | null;
                             /** @description Set when a rule setting shows this finding as info: the severity the scanner gave it. */
                             downgraded_from?: string | null;
+                            /** @description A patch the tool that found this suggests (zizmor, for some GitHub Actions findings). It covers every fix the tool makes in the finding's file, can change what the workflow does, and is never applied by Scan. Never stored for private scans. */
+                            suggested_fix?: {
+                                /** @example zizmor */
+                                tool?: string;
+                                titles?: string[];
+                                /** @description Unified diff of the finding's file, masked like a snippet. */
+                                diff?: string;
+                            } | null;
                             /** @enum {string|null} */
                             ai_verdict?: "real" | "false_positive" | "accepted" | "unsure" | null;
                             ai_reason?: string | null;
