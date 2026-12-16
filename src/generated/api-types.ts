@@ -8802,7 +8802,7 @@ export interface paths {
         };
         /**
          * List repositories with open-finding counts
-         * @description Each repository carries `checks_behind`: true when its last successful scan ran with older checks than Scan has now (a rescan adds what the new checks find), always false for private repositories; `languages`, files per language from the last scan as `[{name, files}]` largest first (null before one); and `ecosystems`, the package ecosystems in its inventory.
+         * @description Each repository carries `checks_behind`: true when its last successful scan ran with older checks than Scan has now (a rescan adds what the new checks find), always false for private repositories; `languages`, files per language from the last scan as `[{name, files}]` largest first (null before one); `ecosystems`, the package ecosystems in its inventory; and `new_advisories`, up to 20 advisory ids (newest first) published since the last scan for packages the repository uses, found by the daily advisory check and cleared by the next successful scan (a repository on a schedule is scanned instead, so its list stays empty).
          */
         get: operations["listScanRepos"];
         put?: never;
@@ -36855,6 +36855,13 @@ export interface operations {
                      *     default branch. Default false.
                      */
                     pr_checks?: boolean;
+                    /**
+                     * @description Marks a repository that is vulnerable on purpose, such as a test fixture. It is
+                     *     still scanned and its findings are still listed, but it is left out of the
+                     *     organization's totals, trends, SLA counts, the weekly posture email and
+                     *     new-finding alerts. Default false.
+                     */
+                    fixture?: boolean;
                     /** @description Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false. */
                     private_triage?: boolean;
                 };
