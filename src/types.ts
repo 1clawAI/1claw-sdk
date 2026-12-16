@@ -2044,10 +2044,49 @@ export interface CreateApprovalRequest {
     declared_risk_tier?: number;
     /** @deprecated Renamed to `declared_risk_tier`. Still accepted. */
     risk_tier?: number;
+    /**
+     * Optional. base64url without padding, 1 to 64 bytes decoded (for
+     * example sha256 of the statement being approved). Copied unchanged into
+     * the signed receipt.
+     */
+    challenge?: string;
+}
+
+/** How a decision was actually made, as recorded in its receipt. */
+export type ApprovalAuthMethod =
+    | "session"
+    | "password"
+    | "passkey"
+    | "totp"
+    | "email_link"
+    | "sms_reply"
+    | "platform_app";
+
+/** Receipt fields, on `Approval` and on the agent status poll. */
+export interface ApprovalReceiptFields {
+    /** The requester's challenge, as sent. */
+    challenge?: string | null;
+    auth_method?: ApprovalAuthMethod | null;
+    /**
+     * Signed receipt (compact JWS, EdDSA), once decided as approved or
+     * rejected. Check it offline with `verifyApprovalReceipt`.
+     */
+    receipt?: string | null;
+    receipt_kid?: string | null;
+}
+
+/** `GET /v1/approvals/{id}/status` (agent-only). */
+export interface ApprovalStatus extends ApprovalReceiptFields {
+    status: "pending" | "approved" | "rejected" | "expired" | "cancelled";
+    expires_at?: string | null;
+    risk_tier: number;
+    /** The deciding person's user id. Stable per person; never an email. */
+    decided_by?: string | null;
+    decided_at?: string | null;
 }
 
 /** An approval as returned by the API. */
-export interface Approval {
+export interface Approval extends ApprovalReceiptFields {
     id: string;
     org_id: string;
     user_id: string;
@@ -2061,7 +2100,7 @@ export interface Approval {
     declared_risk_tier?: number | null;
     /** The caller asked for a lower tier than policy required. */
     declared_below_floor?: boolean;
-    status: "pending" | "approved" | "rejected";
+    status: "pending" | "approved" | "rejected" | "expired" | "cancelled";
     summary: Record<string, unknown>;
     /** Plain-language line, rendered server-side from the agent's policy template. */
     human_summary?: string | null;

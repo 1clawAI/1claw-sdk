@@ -571,3 +571,12 @@ export {
     type JobAccess,
     type JobAccessResult,
 } from "./job-access";
+export {
+    verifyApprovalReceipt,
+    approvalReceiptKeyThumbprint,
+    approvalSummarySha256,
+    canonicalJson,
+    APPROVAL_RECEIPT_TYP,
+    type ApprovalReceiptKey,
+    type ApprovalReceiptPayload,
+} from "./approval-receipts";

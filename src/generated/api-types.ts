@@ -181,6 +181,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/.well-known/approval-receipt-keys.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approval receipt signing keys
+         * @description Every Ed25519 key that has ever signed an approval receipt, current
+         *     key first. Each key's `kid` is its RFC 7638 JWK thumbprint (SHA-256,
+         *     base64url), which is also the fingerprint to pin. Retired keys stay
+         *     listed with `retired_at` set, for good, so receipts kept in other
+         *     systems' records still verify years later. Separate from
+         *     `/.well-known/jwks.json`: receipt keys never sign access tokens.
+         */
+        get: operations["approvalReceiptKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/.well-known/jwks.json": {
         parameters: {
             query?: never;
@@ -7979,7 +8004,9 @@ export interface paths {
         };
         /**
          * Get approval details
-         * @description Returns details for a single approval by ID.
+         * @description Returns details for a single approval by ID (human users). Once the
+         *     approval is decided as `approved` or `rejected`, `receipt` holds a
+         *     signed receipt; see `ApprovalResponse.receipt`.
          */
         get: operations["getApproval"];
         put?: never;
@@ -8025,9 +8052,10 @@ export interface paths {
         };
         /**
          * Poll approval status (agent-only)
-         * @description Lightweight status poll for agents waiting on human approval.
-         *     Returns `status` and `expires_at` only. Agents may only poll
-         *     approvals they created (`agent_id` must match the caller).
+         * @description Status poll for agents waiting on human approval. Agents may only
+         *     poll approvals they created (`agent_id` must match the caller).
+         *     Once decided as `approved` or `rejected`, the response carries the
+         *     signed `receipt`. Pass `wait` to long-poll instead of polling.
          */
         get: operations["getApprovalStatus"];
         put?: never;
@@ -20780,16 +20808,78 @@ export interface components {
             expires_at?: string | null;
             /** Format: date-time */
             created_at: string;
+            /** @description The requester's challenge, exactly as sent. */
+            challenge?: string | null;
+            /**
+             * @description The check actually done when the decision was made: `session` (signed
+             *     in; no step-up was required), `password`, `passkey` or `totp` (step-up),
+             *     `email_link`, `sms_reply`, or `platform_app` (a connected platform's
+             *     app). Null for approvals decided before receipts existed.
+             * @enum {string|null}
+             */
+            auth_method?: "session" | "password" | "passkey" | "totp" | "email_link" | "sms_reply" | "platform_app" | null;
+            /**
+             * @description Signed approval receipt: a compact JWS (`alg: EdDSA`,
+             *     `typ: 1claw-approval-receipt+jwt`, `kid`) present once the approval is
+             *     decided as `approved` or `rejected`. Expired and cancelled approvals
+             *     have none. Verify offline against `/.well-known/approval-receipt-keys.json`.
+             *     Payload: `v` (1), `approval_id`, `org_id`, `agent_id`, `action`,
+             *     `target_type`, `target_id`, `challenge`, `summary_sha256` (lowercase hex
+             *     sha256 of the canonical JSON of `{human_summary, payload, summary}`:
+             *     keys sorted at every level, no whitespace), `decision`, `decided_by`
+             *     (the person's user id, never an email), `decided_at`, `auth_method`,
+             *     `risk_tier` and `iat`.
+             */
+            receipt?: string | null;
+            /** @description kid of the key that signed `receipt`. */
+            receipt_kid?: string | null;
         };
         ApprovalListResponse: {
             approvals: components["schemas"]["ApprovalResponse"][];
             total: number;
         };
         ApprovalStatusResponse: {
-            /** @enum {string} */
+            /**
+             * @description `expired` is reported for a pending approval past `expires_at`.
+             * @enum {string}
+             */
             status: "pending" | "approved" | "rejected" | "expired" | "cancelled";
             /** Format: date-time */
             expires_at?: string | null;
+            /** @description The tier actually enforced. */
+            risk_tier: number;
+            /**
+             * Format: uuid
+             * @description The deciding person's user id. Stable per person; never an email.
+             */
+            decided_by?: string | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            /** @description The requester's challenge, exactly as sent. */
+            challenge?: string | null;
+            /**
+             * @description The check actually done when the decision was made: `session` (signed
+             *     in; no step-up was required), `password`, `passkey` or `totp` (step-up),
+             *     `email_link`, `sms_reply`, or `platform_app` (a connected platform's
+             *     app). Null for approvals decided before receipts existed.
+             * @enum {string|null}
+             */
+            auth_method?: "session" | "password" | "passkey" | "totp" | "email_link" | "sms_reply" | "platform_app" | null;
+            /**
+             * @description Signed approval receipt: a compact JWS (`alg: EdDSA`,
+             *     `typ: 1claw-approval-receipt+jwt`, `kid`) present once the approval is
+             *     decided as `approved` or `rejected`. Expired and cancelled approvals
+             *     have none. Verify offline against `/.well-known/approval-receipt-keys.json`.
+             *     Payload: `v` (1), `approval_id`, `org_id`, `agent_id`, `action`,
+             *     `target_type`, `target_id`, `challenge`, `summary_sha256` (lowercase hex
+             *     sha256 of the canonical JSON of `{human_summary, payload, summary}`:
+             *     keys sorted at every level, no whitespace), `decision`, `decided_by`
+             *     (the person's user id, never an email), `decided_at`, `auth_method`,
+             *     `risk_tier` and `iat`.
+             */
+            receipt?: string | null;
+            /** @description kid of the key that signed `receipt`. */
+            receipt_kid?: string | null;
         };
         /**
          * @description Stable snake_case reason codes for guardrail violations (Convention 1).
@@ -24366,6 +24456,47 @@ export interface operations {
             };
         };
     };
+    approvalReceiptKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Receipt key set */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        typ: "1claw-approval-receipt+jwt";
+                        keys: {
+                            /** @enum {string} */
+                            kty: "OKP";
+                            /** @enum {string} */
+                            crv: "Ed25519";
+                            /** @description Raw public key, base64url. */
+                            x: string;
+                            /** @description RFC 7638 thumbprint; the pinned fingerprint. */
+                            kid: string;
+                            /** @enum {string} */
+                            alg: "EdDSA";
+                            /** @enum {string} */
+                            use: "sig";
+                            /** Format: date-time */
+                            created_at: string;
+                            /** Format: date-time */
+                            retired_at?: string | null;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
     jwks: {
         parameters: {
             query?: never;
@@ -24887,6 +25018,13 @@ export interface operations {
                      * @description Former name for `declared_risk_tier`. Still accepted.
                      */
                     risk_tier?: number;
+                    /**
+                     * @description Optional. base64url without padding, 1 to 64 bytes once decoded,
+                     *     for example sha256 of the exact statement being approved. Stored
+                     *     and copied unchanged into the signed receipt, which ties the
+                     *     decision to that one statement.
+                     */
+                    challenge?: string;
                 };
             };
         };
@@ -35159,7 +35297,14 @@ export interface operations {
     };
     getApproval: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Long poll. Hold the request up to this many seconds (capped at 30)
+                 *     until the approval is no longer `pending`, then answer. Omit or 0 to
+                 *     answer at once. Use instead of polling every few seconds.
+                 */
+                wait?: number;
+            };
             header?: never;
             path: {
                 approval_id: string;
@@ -35212,7 +35357,14 @@ export interface operations {
     };
     getApprovalStatus: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Long poll. Hold the request up to this many seconds (capped at 30)
+                 *     until the approval is no longer `pending`, then answer. Omit or 0 to
+                 *     answer at once. Use instead of polling every few seconds.
+                 */
+                wait?: number;
+            };
             header?: never;
             path: {
                 approval_id: string;

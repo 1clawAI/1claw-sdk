@@ -3,6 +3,8 @@ import type {
     ApprovalRequest,
     CreateApprovalRequest,
     ApprovalListResponse,
+    ApprovalStatus,
+    Approval,
     OneclawResponse,
 } from "../types";
 
@@ -99,13 +101,19 @@ export class ApprovalsResource {
     }
 
     /**
-     * Poll lightweight approval status (agent-only).
-     * Returns `{ status, expires_at }` for approvals the agent created.
+     * Approval status (agent-only), for approvals the agent created. Once
+     * decided as approved or rejected it carries the signed `receipt`.
+     *
+     * `waitSeconds` (up to 30) long-polls: the server answers as soon as the
+     * approval is no longer pending, or when the wait runs out.
      */
     async getStatus(
         requestId: string,
-    ): Promise<OneclawResponse<{ status: string; expires_at?: string | null }>> {
-        return this.http.request("GET", `/v1/approvals/${requestId}/status`);
+        options?: { waitSeconds?: number },
+    ): Promise<OneclawResponse<ApprovalStatus>> {
+        return this.http.request<ApprovalStatus>("GET", `/v1/approvals/${requestId}/status`, {
+            query: options?.waitSeconds ? { wait: String(Math.min(30, Math.max(0, Math.floor(options.waitSeconds)))) } : undefined,
+        });
     }
 
     /**
@@ -128,11 +136,13 @@ export class ApprovalsResource {
      * Poll for the status of a specific approval request (full details, human or agent).
      * Prefer {@link getStatus} for agent polling — it uses the lightweight status endpoint.
      */
-    async check(requestId: string): Promise<OneclawResponse<ApprovalRequest>> {
-        return this.http.request<ApprovalRequest>(
-            "GET",
-            `/v1/approvals/${requestId}`,
-        );
+    async check(
+        requestId: string,
+        options?: { waitSeconds?: number },
+    ): Promise<OneclawResponse<Approval>> {
+        return this.http.request<Approval>("GET", `/v1/approvals/${requestId}`, {
+            query: options?.waitSeconds ? { wait: String(Math.min(30, Math.max(0, Math.floor(options.waitSeconds)))) } : undefined,
+        });
     }
 
     /**
