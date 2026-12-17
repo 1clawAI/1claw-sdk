@@ -37450,10 +37450,11 @@ export interface operations {
                      * @description Marks a repository that is vulnerable on purpose, such as a test fixture. It is
                      *     still scanned and its findings are still listed, but it is left out of the
                      *     organization's totals, trends, SLA counts, the weekly posture email and
-                     *     new-finding alerts. Default false.
+                     *     new-finding alerts. Default false. Only an owner or admin can change it, and
+                     *     not through a connected MCP client (403).
                      */
                     fixture?: boolean;
-                    /** @description Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false. */
+                    /** @description Private (enclave) repositories only. Lets Claude review findings, which sends code around each finding to Anthropic. Default false. Only an owner or admin can change it, and not through a connected MCP client (403). */
                     private_triage?: boolean;
                 };
             };
