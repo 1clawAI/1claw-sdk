@@ -1091,3 +1091,26 @@ describe("Sentinel feedback 12-07", () => {
         expect(lastCall().url).toBe(`${BASE}/v1/platform/connections/c1/browser/access-requests/a1`);
     });
 });
+
+// ---------------------------------------------------------------------------
+// RelaysResource
+// ---------------------------------------------------------------------------
+describe("RelaysResource", () => {
+    it("send posts the body under `body` to the relay's messages", async () => {
+        const { RelaysResource } = await import("../resources/relays");
+        globalThis.fetch = mockFetch(201, { id: "m-1", relay_id: "r-1", created_at: "x" });
+        await new RelaysResource(makeHttp()).send("r-1", { ask: "answer D-1 with yes" });
+        expect(lastCall().init.method).toBe("POST");
+        expect(new URL(lastCall().url).pathname).toBe("/v1/agent-relays/r-1/messages");
+        expect(JSON.parse(String(lastCall().init.body))).toEqual({ body: { ask: "answer D-1 with yes" } });
+    });
+
+    it("inbox caps the wait at 30 seconds", async () => {
+        const { RelaysResource } = await import("../resources/relays");
+        globalThis.fetch = mockFetch(200, { messages: [] });
+        await new RelaysResource(makeHttp()).inbox({ waitSeconds: 90 });
+        const url = new URL(lastCall().url);
+        expect(url.pathname).toBe("/v1/agent-relays/inbox");
+        expect(url.searchParams.get("wait")).toBe("30");
+    });
+});

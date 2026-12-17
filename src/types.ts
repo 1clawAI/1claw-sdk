@@ -2073,6 +2073,11 @@ export interface ApprovalReceiptFields {
      */
     receipt?: string | null;
     receipt_kid?: string | null;
+    /**
+     * The approver's own passkey signature on the decision, when they made
+     * one. Check it with `verifyApprovalPasskey`.
+     */
+    passkey_assertion?: import("./approval-receipts").ApprovalPasskeySignature | null;
 }
 
 /** `GET /v1/approvals/{id}/status` (agent-only). */

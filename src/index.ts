@@ -11,6 +11,7 @@ export { AccessResource } from "./resources/access";
 export { AgentsResource } from "./resources/agents";
 export { SharingResource } from "./resources/sharing";
 export { ApprovalsResource } from "./resources/approvals";
+export { RelaysResource, type AgentRelay, type AgentRelayMessage } from "./resources/relays";
 export { BillingResource } from "./resources/billing";
 export { AuditResource } from "./resources/audit";
 export { OrgResource } from "./resources/org";
@@ -577,6 +578,12 @@ export {
     approvalSummarySha256,
     canonicalJson,
     APPROVAL_RECEIPT_TYP,
+    approvalPasskeyChallenge,
+    verifyApprovalPasskey,
+    APPROVAL_PASSKEY_DERIVATION,
+    APPROVAL_PASSKEY_RP_ID,
+    APPROVAL_PASSKEY_ORIGIN,
+    type ApprovalPasskeySignature,
     type ApprovalReceiptKey,
     type ApprovalReceiptPayload,
 } from "./approval-receipts";

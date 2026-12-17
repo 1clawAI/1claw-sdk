@@ -6,6 +6,7 @@ import { AccessResource } from "../resources/access";
 import { AgentsResource } from "../resources/agents";
 import { SharingResource } from "../resources/sharing";
 import { ApprovalsResource } from "../resources/approvals";
+import { RelaysResource } from "../resources/relays";
 import { BillingResource } from "../resources/billing";
 import { AuditResource } from "../resources/audit";
 import { OrgResource } from "../resources/org";
@@ -85,6 +86,7 @@ export class OneclawClient {
     readonly sharing: SharingResource;
     /** Human-in-the-loop approvals — request, review, approve/deny. */
     readonly approvals: ApprovalsResource;
+    readonly relays: RelaysResource;
     /** Billing and usage — view usage summaries and per-request history. */
     readonly billing: BillingResource;
     /** Audit log — query the immutable audit trail. */
@@ -197,6 +199,7 @@ export class OneclawClient {
         this.agents = new AgentsResource(this.http);
         this.sharing = new SharingResource(this.http);
         this.approvals = new ApprovalsResource(this.http);
+        this.relays = new RelaysResource(this.http);
         this.billing = new BillingResource(this.http);
         this.audit = new AuditResource(this.http);
         this.org = new OrgResource(this.http);
