@@ -9278,6 +9278,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/scan/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List web targets
+         * @description Hosts the organization scans with passive web checks. Owners and admins also get `verification`: the TXT record and file that prove control of the host.
+         */
+        get: operations["listScanTargets"];
+        put?: never;
+        /**
+         * Add a web target
+         * @description Owner or admin, not through a connected MCP client. Accepts one bare HTTPS host (no IP address, port, path or wildcard). The target is unverified until `POST /v1/scan/targets/{id}/verify` finds the TXT record at `_1claw-scan.<host>` or the token at `https://<host>/.well-known/1claw-scan.txt`. Up to 25 per organization.
+         */
+        post: operations["createScanTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/targets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a web target
+         * @description Owner or admin, not through a connected MCP client. Queued probes are cancelled.
+         */
+        delete: operations["deleteScanTarget"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a web target
+         * @description Owner or admin, not through a connected MCP client.
+         */
+        patch: operations["updateScanTarget"];
+        trace?: never;
+    };
+    "/v1/scan/targets/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check ownership of a web target
+         * @description Owner or admin, not through a connected MCP client. Looks for the TXT record first, then the well-known file (fetched from the host's public addresses only, redirects refused). Ownership is checked again whenever a probe is queued and when it starts.
+         */
+        post: operations["verifyScanTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/targets/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Probe a web target now
+         * @description Owner or admin, not through a connected MCP client. Passive checks only: exposed files and panels, misconfiguration, dangling DNS, TLS and security headers, at most 5 requests a second for at most 20 minutes, never following a redirect to another host.
+         */
+        post: operations["queueScanTargetRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/target-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List web target probes */
+        get: operations["listScanTargetRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/target-findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List web target findings */
+        get: operations["listScanTargetFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/target-findings/{id}/verdict": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a verdict on a web target finding
+         * @description Dismissing (`false_positive` or `accepted`) needs a reason and a strong step-up (`X-Auth-Confirm`, purpose `scan.finding.triage`), and is refused to MCP clients. `null` clears the verdict.
+         */
+        post: operations["setScanTargetFindingVerdict"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/scan/links": {
         parameters: {
             query?: never;
@@ -9599,6 +9741,66 @@ export interface paths {
          *     not available to connected MCP clients.
          */
         post: operations["requestScanFixPrs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/target-runs/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Web probe job claims a run (internal)
+         * @description Authenticated by the probe job's Google identity token (service account `scan-probe@`, audience `https://api.1claw.co/v1/scan`) plus the run's one-time value in `X-1Claw-Probe-Nonce`. Ownership of the host is checked again before the run is handed over.
+         */
+        post: operations["claimScanTargetRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/target-runs/{id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Web probe job posts findings (internal)
+         * @description Findings about any other host are dropped. Text is masked and capped.
+         */
+        post: operations["postScanTargetRunResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/internal/target-runs/{id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Web probe job reports a failed run (internal)
+         * @description Records why the probe did not finish.
+         */
+        post: operations["failScanTargetRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16173,6 +16375,71 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Publish either one to prove you control the host. */
+        ScanTargetVerification: {
+            dns?: {
+                /** @enum {string} */
+                type?: "TXT";
+                /** @example _1claw-scan.app.example.com */
+                name?: string;
+                /** @example 1claw-scan-verify=… */
+                value?: string;
+            };
+            file?: {
+                /** @example https://app.example.com/.well-known/1claw-scan.txt */
+                url?: string;
+                content?: string;
+            };
+        };
+        ScanTarget: {
+            /** Format: uuid */
+            id?: string;
+            host?: string;
+            /** @enum {string|null} */
+            verify_method?: "dns" | "file" | null;
+            /** Format: date-time */
+            verified_at?: string | null;
+            /** Format: date-time */
+            last_checked_at?: string | null;
+            last_check_error?: string | null;
+            enabled?: boolean;
+            /** @enum {string} */
+            schedule?: "on_demand" | "weekly";
+            /** Format: uuid */
+            repo_id?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            open_findings?: number | null;
+            last_run_status?: string | null;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            verification?: components["schemas"]["ScanTargetVerification"];
+        };
+        ScanTargetFinding: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            target_id?: string;
+            host?: string;
+            tool?: string;
+            rule_id?: string;
+            /** @enum {string} */
+            severity?: "critical" | "high" | "medium" | "low" | "info";
+            title?: string;
+            message?: string | null;
+            /** @description The page */
+            url?: string;
+            /** @description Masked, at most 600 characters. */
+            evidence?: string | null;
+            /** @enum {string} */
+            state?: "open" | "fixed";
+            human_verdict?: string | null;
+            human_reason?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
         /** @description Days to fix an open finding, by severity, counted from when Scan first found it. 0 means no deadline. Defaults: critical 7, high 30, medium 90, low 180. */
         ScanSlaDays: {
             critical?: number;
@@ -38079,6 +38346,312 @@ export interface operations {
             };
         };
     };
+    listScanTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Targets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        targets?: components["schemas"]["ScanTarget"][];
+                        /** @description The User-Agent every probe request carries. */
+                        probe_user_agent?: string;
+                    };
+                };
+            };
+        };
+    };
+    createScanTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example app.example.com */
+                    url: string;
+                    /**
+                     * Format: uuid
+                     * @description Optional repository this site is built from.
+                     */
+                    repo_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added, unverified */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        host?: string;
+                        verified?: boolean;
+                        verification?: components["schemas"]["ScanTargetVerification"];
+                    };
+                };
+            };
+            /** @description Not an acceptable host */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner or admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already a target */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteScanTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateScanTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    /** @enum {string} */
+                    schedule?: "on_demand" | "weekly";
+                    /** Format: uuid */
+                    repo_id?: string;
+                    unlink_repo?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanTarget"];
+                };
+            };
+        };
+    };
+    verifyScanTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        verified?: boolean;
+                        /** @enum {string} */
+                        method?: "dns" | "file";
+                    };
+                };
+            };
+            /** @description Not verified; the message says what was found */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    queueScanTargetRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        run_id?: string;
+                    };
+                };
+            };
+            /** @description Not verified */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listScanTargetRuns: {
+        parameters: {
+            query?: {
+                target_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The 50 most recent probes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runs?: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** Format: uuid */
+                            target_id?: string;
+                            /** @enum {string} */
+                            trigger?: "manual" | "weekly";
+                            /** @enum {string} */
+                            status?: "queued" | "claimed" | "succeeded" | "failed";
+                            counts?: {
+                                [key: string]: unknown;
+                            };
+                            tool_versions?: {
+                                [key: string]: unknown;
+                            };
+                            error?: string | null;
+                            /** Format: date-time */
+                            created_at?: string;
+                            /** Format: date-time */
+                            finished_at?: string | null;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    listScanTargetFindings: {
+        parameters: {
+            query?: {
+                target_id?: string;
+                state?: "open" | "fixed" | "all";
+                /** @description `needs_review` (default) leaves out findings that have a verdict. */
+                review?: "needs_review" | "any";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 500 findings, most severe first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        findings?: components["schemas"]["ScanTargetFinding"][];
+                    };
+                };
+            };
+        };
+    };
+    setScanTargetFindingVerdict: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    verdict?: "real" | "false_positive" | "accepted" | null;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        human_verdict?: string | null;
+                    };
+                };
+            };
+        };
+    };
     listScanLinks: {
         parameters: {
             query?: {
@@ -38826,6 +39399,73 @@ export interface operations {
             };
             /** @description Fix pull requests are not set up */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    claimScanTargetRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Claimed; the one host the job may touch and its limits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not waiting to be claimed, or ownership is no longer verified */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postScanTargetRunResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    failScanTargetRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
