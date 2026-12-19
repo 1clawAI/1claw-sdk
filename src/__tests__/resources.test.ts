@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { HttpClient } from "../core/http";
 import { VaultResource } from "../resources/vault";
-import { SecretsResource } from "../resources/secrets";
+import { SecretsResource, encodeSecretPath } from "../resources/secrets";
 import { AccessResource } from "../resources/access";
 import { AgentsResource } from "../resources/agents";
 import { ChainsResource } from "../resources/chains";
@@ -165,6 +165,19 @@ describe("SecretsResource", () => {
         expect(lastCall().url).toBe(`${BASE}/v1/vaults/v-1/secrets/a%23b`);
     });
 
+    it.each([
+        ["restore", (s: SecretsResource) => s.restore("v-1", "db/a b#c"), "POST", "secret-restore/db/a%20b%23c"],
+        ["rotateGenerate", (s: SecretsResource) => s.rotateGenerate("v-1", "db/a b#c"), "POST", "secret-rotate/db/a%20b%23c"],
+        ["listVersions", (s: SecretsResource) => s.listVersions("v-1", "db/a b#c"), "GET", "secret-versions/db/a%20b%23c"],
+        ["getVersion", (s: SecretsResource) => s.getVersion("v-1", "db/a b#c", 2), "GET", "secret-version/db/a%20b%23c/2"],
+        ["disableVersion", (s: SecretsResource) => s.disableVersion("v-1", "db/a b#c", 2), "POST", "secret-version-disable/db/a%20b%23c/2"],
+    ] as const)("%s encodes the secret path", async (_name, call, method, path) => {
+        globalThis.fetch = mockFetch(200, {});
+        await call(new SecretsResource(makeHttp()));
+        expect(lastCall().url).toBe(`${BASE}/v1/vaults/v-1/${path}`);
+        expect(lastCall().init.method).toBe(method);
+    });
+
     it("rejects . and .. segments instead of requesting another vault's path", async () => {
         globalThis.fetch = mockFetch(200, {});
         const secrets = new SecretsResource(makeHttp());
@@ -178,6 +191,22 @@ describe("SecretsResource", () => {
         await new SecretsResource(makeHttp()).rotate("v-1", "key", "new-val");
         expect(lastCall().init.method).toBe("PUT");
         expect(JSON.parse(lastCall().init.body as string).value).toBe("new-val");
+    });
+});
+
+describe("encodeSecretPath", () => {
+    it.each([
+        ["key", "key"],
+        ["db/pass", "db/pass"],
+        ["prod/db/primary-1.url", "prod/db/primary-1.url"],
+        ["a b/c?d/e#f/50%", "a%20b/c%3Fd/e%23f/50%25"],
+        ["..a/b..", "..a/b.."],
+    ])("%s -> %s", (key, encoded) => {
+        expect(encodeSecretPath(key)).toBe(encoded);
+    });
+
+    it.each(["..", ".", "../x", "a/../b", "a/./b", "a/.."])("rejects %s", (key) => {
+        expect(() => encodeSecretPath(key)).toThrow(/segments are not allowed/);
     });
 });
 
