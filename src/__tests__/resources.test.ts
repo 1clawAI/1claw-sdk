@@ -148,6 +148,31 @@ describe("SecretsResource", () => {
         expect(url.searchParams.has("prefix")).toBe(false);
     });
 
+    it("encodes ?, # and % in a secret path and keeps the slashes", async () => {
+        const secrets = new SecretsResource(makeHttp());
+        for (const [key, encoded] of [
+            ["api?x=1", "api%3Fx%3D1"],
+            ["a#b", "a%23b"],
+            ["50%off", "50%25off"],
+            ["db/my pass", "db/my%20pass"],
+        ]) {
+            globalThis.fetch = mockFetch(200, { value: "v" });
+            await secrets.get("v-1", key);
+            expect(lastCall().url).toBe(`${BASE}/v1/vaults/v-1/secrets/${encoded}`);
+        }
+        globalThis.fetch = mockFetch(201, {});
+        await secrets.set("v-1", "a#b", "val");
+        expect(lastCall().url).toBe(`${BASE}/v1/vaults/v-1/secrets/a%23b`);
+    });
+
+    it("rejects . and .. segments instead of requesting another vault's path", async () => {
+        globalThis.fetch = mockFetch(200, {});
+        const secrets = new SecretsResource(makeHttp());
+        await expect(secrets.get("v-1", "../../other-vault/secrets/x")).rejects.toThrow(/segments are not allowed/);
+        await expect(secrets.delete("v-1", "a/./b")).rejects.toThrow(/segments are not allowed/);
+        expect(globalThis.fetch).not.toHaveBeenCalled();
+    });
+
     it("rotate delegates to set", async () => {
         globalThis.fetch = mockFetch(201, { version: 2 });
         await new SecretsResource(makeHttp()).rotate("v-1", "key", "new-val");
