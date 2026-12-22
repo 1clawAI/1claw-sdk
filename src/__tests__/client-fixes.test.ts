@@ -75,7 +75,7 @@ describe("a client with a user API key", () => {
         vi.advanceTimersByTime(900_000);
         await http.request("GET", "/v1/vaults");
         expect(exchanges).toBe(2);
-        expect(urls(fetcher).at(-1)!.pathname).toBe("/v1/vaults");
+        expect(urls(fetcher).at(-1)?.pathname).toBe("/v1/vaults");
     });
 
     it("reports why the exchange failed", async () => {
@@ -97,8 +97,8 @@ describe("a client with a user API key", () => {
         await new AuthResource(http).logout();
         await http.request("GET", "/v1/vaults");
 
-        const [, init] = fetcher.mock.calls.at(-1)!;
-        expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+        const init = fetcher.mock.calls.at(-1)?.[1];
+        expect((init?.headers as Record<string, string>).Authorization).toBeUndefined();
         expect(urls(fetcher).filter((u) => u.pathname === "/v1/auth/api-key-token")).toHaveLength(1);
     });
 
@@ -115,8 +115,8 @@ describe("a client with a user API key", () => {
         http.setToken("other");
         await http.request("GET", "/v1/vaults");
 
-        const [, init] = fetcher.mock.calls.at(-1)!;
-        expect((init.headers as Record<string, string>).Authorization).toBe("Bearer other");
+        const init = fetcher.mock.calls.at(-1)?.[1];
+        expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer other");
         expect(urls(fetcher).filter((u) => u.pathname === "/v1/auth/api-key-token")).toHaveLength(1);
     });
 });
