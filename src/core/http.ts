@@ -456,7 +456,8 @@ export class HttpClient {
     ): Promise<Response> {
         let requirement: PaymentRequirement;
         try {
-            requirement = (await originalRes.json()) as PaymentRequirement;
+            // A clone, so the body can still be read for the error if nothing gets paid.
+            requirement = (await originalRes.clone().json()) as PaymentRequirement;
         } catch {
             return originalRes;
         }

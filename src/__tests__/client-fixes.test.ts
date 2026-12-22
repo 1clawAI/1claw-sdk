@@ -85,3 +85,15 @@ describe("a client with a user API key", () => {
     });
 });
 
+describe("a 402 that auto-pay cannot settle", () => {
+    it.each([
+        ["offers nothing to pay with", { detail: "Quota exhausted", accepts: [] }],
+        ["has a price that is not a number", { detail: "Quota exhausted", accepts: [{ price: "n/a" }] }],
+    ])("keeps the server's message when it %s", async (_, body) => {
+        stubFetch(() => json(402, body));
+        const http = new HttpClient({ baseUrl: BASE, x402Signer: { signPayment: async () => "sig" } as never });
+        const res = await http.request("GET", "/v1/vaults");
+        expect(res.error?.message).toContain("Quota exhausted");
+    });
+});
+
