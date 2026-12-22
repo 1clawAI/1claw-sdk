@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HttpClient } from "../core/http";
+import { AuthResource } from "../resources/auth";
 import { errorFromResponse, RateLimitError } from "../core/errors";
 import { ApprovalsResource } from "../resources/approvals";
 import { DiscoveryResource } from "../resources/discovery";
@@ -83,6 +84,40 @@ describe("a client with a user API key", () => {
         http.authenticateWithApiKey("1ck_test");
         await expect(http.request("GET", "/v1/vaults")).rejects.toThrow(/key revoked/);
         expect(urls(fetcher).map((u) => u.pathname)).not.toContain("/v1/vaults");
+    });
+
+    it("stays logged out after logout", async () => {
+        const fetcher = stubFetch((url) =>
+            url.pathname === "/v1/auth/api-key-token"
+                ? json(200, { access_token: "jwt", expires_in: 900 })
+                : json(200, {}),
+        );
+        const http = new HttpClient({ baseUrl: BASE });
+        http.authenticateWithApiKey("1ck_test");
+        await new AuthResource(http).logout();
+        await http.request("GET", "/v1/vaults");
+
+        const [, init] = fetcher.mock.calls.at(-1)!;
+        expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+        expect(urls(fetcher).filter((u) => u.pathname === "/v1/auth/api-key-token")).toHaveLength(1);
+    });
+
+    it("does not take over from a token set later", async () => {
+        const fetcher = stubFetch((url) =>
+            url.pathname === "/v1/auth/api-key-token"
+                ? json(200, { access_token: "jwt", expires_in: 900 })
+                : json(200, {}),
+        );
+        const http = new HttpClient({ baseUrl: BASE });
+        http.authenticateWithApiKey("1ck_test");
+        await http.request("GET", "/v1/vaults");
+        // Not a JWT, so it has no expiry and counts as stale.
+        http.setToken("other");
+        await http.request("GET", "/v1/vaults");
+
+        const [, init] = fetcher.mock.calls.at(-1)!;
+        expect((init.headers as Record<string, string>).Authorization).toBe("Bearer other");
+        expect(urls(fetcher).filter((u) => u.pathname === "/v1/auth/api-key-token")).toHaveLength(1);
     });
 });
 

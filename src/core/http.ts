@@ -88,6 +88,8 @@ export class HttpClient {
 
     /** Replace the current Bearer token (called by auth methods). */
     setToken(token: string): void {
+        // A token from another sign-in, or a logout, must not be replaced by the user key's.
+        this.userApiKey = undefined;
         this.token = token;
         this.tokenExpiresAt = HttpClient.decodeExpiry(token);
     }
