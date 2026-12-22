@@ -4,6 +4,7 @@ import type {
     CreateApprovalRequest,
     ApprovalListResponse,
     ApprovalStatus,
+    ApprovalStatusFilter,
     Approval,
     OneclawResponse,
 } from "../types";
@@ -31,13 +32,15 @@ export class ApprovalsResource {
 
     /**
      * List approval requests, optionally filtered by status.
-     * @param status - "pending", "approved", or "denied"
+     * @param status - "pending", "approved", "rejected", "expired" or "cancelled"
+     * @param page - `limit` and `offset` for results past the first page
      */
     async list(
-        status?: "pending" | "approved" | "denied",
+        status?: ApprovalStatusFilter,
+        page?: { limit?: number; offset?: number },
     ): Promise<OneclawResponse<ApprovalListResponse>> {
         return this.http.request<ApprovalListResponse>("GET", "/v1/approvals", {
-            query: status ? { status } : undefined,
+            query: { status, ...page },
         });
     }
 
@@ -145,6 +148,20 @@ export class ApprovalsResource {
         });
     }
 
+    /** Every page of `list`, or undefined if any page fails. */
+    private async listAll(status?: ApprovalStatusFilter): Promise<ApprovalRequest[] | undefined> {
+        const limit = 50;
+        const byId = new Map<string, ApprovalRequest>();
+        for (let offset = 0; ; offset += limit) {
+            const page = (await this.list(status, { limit, offset })).data?.approvals;
+            if (!page) return undefined;
+            const before = byId.size;
+            for (const approval of page) byId.set(approval.id, approval);
+            // The second test stops a server that ignores `offset`.
+            if (page.length < limit || byId.size === before) return [...byId.values()];
+        }
+    }
+
     /**
      * Subscribe to approval events via polling.
      * Calls the callback every `intervalMs` with new/changed approvals.
@@ -153,7 +170,7 @@ export class ApprovalsResource {
     subscribe(
         callback: (approvals: ApprovalRequest[]) => void,
         options: {
-            status?: "pending" | "approved" | "denied";
+            status?: ApprovalStatusFilter;
             intervalMs?: number;
         } = {},
     ): () => void {
@@ -163,10 +180,8 @@ export class ApprovalsResource {
         const poll = async () => {
             while (active) {
                 try {
-                    const res = await this.list(options.status);
-                    if (res.data?.approvals) {
-                        callback(res.data.approvals);
-                    }
+                    const approvals = await this.listAll(options.status);
+                    if (approvals) callback(approvals);
                 } catch {
                     /* silently retry */
                 }
