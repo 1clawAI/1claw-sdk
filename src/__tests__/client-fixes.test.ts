@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HttpClient } from "../core/http";
+import { errorFromResponse, RateLimitError } from "../core/errors";
 import { ApprovalsResource } from "../resources/approvals";
 import { DiscoveryResource } from "../resources/discovery";
 
@@ -97,3 +98,18 @@ describe("a 402 that auto-pay cannot settle", () => {
     });
 });
 
+describe("Retry-After", () => {
+    const retryAfterMs = async (value: string) =>
+        ((await errorFromResponse(json(429, {}, { "Retry-After": value }))) as RateLimitError).retryAfterMs;
+
+    it("accepts an HTTP date", async () => {
+        vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00Z") });
+        expect(await retryAfterMs("Thu, 01 Jan 2026 00:00:30 GMT")).toBe(30_000);
+        expect(await retryAfterMs("Wed, 31 Dec 2025 23:59:00 GMT")).toBe(0);
+    });
+
+    it("is left out when unreadable", async () => {
+        expect(await retryAfterMs("soon")).toBeUndefined();
+        expect(await retryAfterMs("7")).toBe(7_000);
+    });
+});
