@@ -9171,6 +9171,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/scan/repos/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compliance / security / executive report for one repository
+         * @description A single structured report for the repository's findings — executive summary with a letter grade, severity and category breakdowns, a compliance-control mapping (SOC 2, ISO 27001:2022, OWASP Top 10, OWASP ASVS, PCI DSS 4.0), and the findings themselves with remediation. The same shape feeds the in-dashboard view, the print layout, and the browser PDF export.
+         */
+        get: operations["scanRepoReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Organization-wide security posture report
+         * @description A rollup report across every connected repository and verified web target for the caller's organization, with the same executive summary, breakdowns, and compliance-control mapping as a single-subject report.
+         */
+        get: operations["scanOrgReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/scan/inventory": {
         parameters: {
             query?: never;
@@ -9278,7 +9318,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/scan/targets": {
+    "/v1/redclaw/targets": {
         parameters: {
             query?: never;
             header?: never;
@@ -9293,7 +9333,7 @@ export interface paths {
         put?: never;
         /**
          * Add a web target
-         * @description Owner or admin, not through a connected MCP client. Accepts one bare HTTPS host (no IP address, port, path or wildcard). The target is unverified until `POST /v1/scan/targets/{id}/verify` finds the TXT record at `_1claw-scan.<host>` or the token at `https://<host>/.well-known/1claw-scan.txt`. Up to 25 per organization.
+         * @description Owner or admin, not through a connected MCP client. Accepts one bare HTTPS host (no IP address, port, path or wildcard). The target is unverified until `POST /v1/redclaw/targets/{id}/verify` finds the TXT record at `_1claw-scan.<host>` or the token at `https://<host>/.well-known/1claw-scan.txt`. Up to 25 per organization.
          */
         post: operations["createScanTarget"];
         delete?: never;
@@ -9302,7 +9342,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/scan/targets/{id}": {
+    "/v1/redclaw/targets/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -9326,7 +9366,7 @@ export interface paths {
         patch: operations["updateScanTarget"];
         trace?: never;
     };
-    "/v1/scan/targets/{id}/verify": {
+    "/v1/redclaw/targets/{id}/verify": {
         parameters: {
             query?: never;
             header?: never;
@@ -9346,7 +9386,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/scan/targets/{id}/runs": {
+    "/v1/redclaw/targets/{id}/runs": {
         parameters: {
             query?: never;
             header?: never;
@@ -9366,7 +9406,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/scan/target-runs": {
+    "/v1/redclaw/targets/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compliance / security / executive report for one web target
+         * @description A single structured report for the web target's findings — executive summary with a letter grade, severity and category breakdowns, a compliance-control mapping, and the findings with their locations. The same shape feeds the in-dashboard view, the print layout, and the browser PDF export.
+         */
+        get: operations["scanTargetReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/target-runs": {
         parameters: {
             query?: never;
             header?: never;
@@ -9383,7 +9443,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/scan/target-findings": {
+    "/v1/redclaw/target-findings": {
         parameters: {
             query?: never;
             header?: never;
@@ -9400,7 +9460,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/scan/target-findings/{id}/verdict": {
+    "/v1/redclaw/target-findings/{id}/verdict": {
         parameters: {
             query?: never;
             header?: never;
@@ -9715,6 +9775,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/scan/repos/{id}/patch-fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a fix pull request from Claude's patches
+         * @description AutoFix v2. Asks Scan to open one pull request that applies Claude's suggested patch for each of the
+         *     chosen code (SAST) or secret findings. Owner or admin only, with a strong confirmation in the
+         *     `X-Auth-Confirm` header, and not available to connected MCP clients. Every finding must be in this
+         *     repository, open, and carry a `claude` suggested fix (the single-file diff shown on the finding).
+         *     The repository must be in standard mode and have the separate 1Claw Scan Fixes GitHub App installed.
+         *     An isolated job applies each patch with `git apply`, proving it changes only that one file; nothing
+         *     is merged. Patches written by a model can change behaviour — read each change before merging.
+         */
+        post: operations["requestScanPatchFixPr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/scan/fix-prs": {
         parameters: {
             query?: never;
@@ -9852,6 +9938,307 @@ export interface paths {
         put?: never;
         /** Fix job reports a failure (internal) */
         post: operations["failScanFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether RedClaw is available to the caller */
+        get: operations["getRedclawStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/engagements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List engagements */
+        get: operations["listRedclawEngagements"];
+        put?: never;
+        /**
+         * Create an engagement (strong step-up)
+         * @description Creates an engagement from a frozen, deny-by-default scope. Requires a strong step-up. For an agent-red engagement, scope.agentred names the endpoint and what it speaks (protocol message, openai or mcp; an MCP server has its tool surface reviewed and is sent no chat probes). target_auth is one request header the target needs. It is stored encrypted in a vault that refuses direct reads, is never returned, and is handed only to the run that uses it; the engagement records the header's name as scope.agentred.auth_header, which a caller may not set.
+         */
+        post: operations["createRedclawEngagement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/engagements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an engagement */
+        get: operations["getRedclawEngagement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set or clear an engagement's run schedule
+         * @description Sets the engagement to run daily or weekly, or clears the schedule with null. Scheduling an agent-red engagement authorizes recurring attacks on a live target, so it needs a strong step-up (X-Auth-Confirm, purpose redclaw.engagement.create); clearing a schedule does not. A schedule only fires while the person who created the engagement may still use RedClaw. A manual run inside the interval counts, so a schedule never doubles up on one.
+         */
+        patch: operations["updateRedclawEngagement"];
+        trace?: never;
+    };
+    "/v1/redclaw/engagements/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compliance / security / executive report for an engagement
+         * @description A single structured report for the engagement's findings — executive summary with a letter grade, severity and category breakdowns, a compliance-control mapping (OWASP LLM Top 10 2025, MITRE ATLAS, plus OWASP ASVS / Top 10 where applicable), and the findings with their proof of exploitation. Includes the signed scope hash and the rules-of-engagement attestation so the report stands alone as an authorized-testing record. The same shape feeds the in-dashboard view, the print layout, and the browser PDF export.
+         */
+        get: operations["redclawEngagementReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/engagements/{id}/gate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Release gate for an engagement
+         * @description A read-only pass/fail for CI. Fails when an open finding is at or above fail_on, when the last full run did not succeed, or when the engagement has no finished run. A finding marked false positive or accepted is not open and does not block.
+         */
+        get: operations["getRedclawEngagementGate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/engagements/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue a run for an engagement
+         * @description With no body, queues a full run. With finding_id, queues a verify run that re-tests that finding. For agent-red only the technique behind the finding runs, and the run may only mark that technique's findings fixed; for static review the repository is rescanned. The run's counts report what changed against the engagement's earlier findings (new, regressed, fixed, unchanged).
+         */
+        post: operations["queueRedclawRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List runs */
+        get: operations["listRedclawRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a run
+         * @description The run, plus `events` — the progress its runner has reported so far (step started, probe sent, hit or miss), oldest first. Event text is masked and capped by the API; a run keeps at most 400 events. Poll this while a run is queued, claimed or running.
+         */
+        get: operations["getRedclawRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List findings */
+        get: operations["listRedclawFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/findings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a finding */
+        get: operations["getRedclawFinding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/findings/verdicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record one verdict on many findings
+         * @description Give `ids` (1 to 200). The rules of a single verdict apply: `false_positive` and `accepted` need a strong step-up (purpose `redclaw.finding.triage`), and one confirmation covers the whole set. Ids outside the caller's organization are ignored.
+         */
+        post: operations["setRedclawVerdicts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/findings/{id}/verdict": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a human verdict on a finding (strong step-up)
+         * @description Confirm, dismiss as a false positive, or accept a finding. Dismissing requires a strong step-up.
+         */
+        post: operations["setRedclawVerdict"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/internal/runs/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Runner job claims a run (internal)
+         * @description Called by the runner job with its Google identity token. Single use; returns the engagement scope and resolved secrets for the run.
+         */
+        post: operations["claimRedclawRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/internal/runs/{id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runner job posts findings (internal) */
+        post: operations["postRedclawRunResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/internal/runs/{id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runner job reports a failed run (internal) */
+        post: operations["failRedclawRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/internal/runs/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runner job reports run progress (internal) */
+        post: operations["postRedclawRunEvents"];
         delete?: never;
         options?: never;
         head?: never;
@@ -37714,6 +38101,14 @@ export interface operations {
                      */
                     pr_checks?: boolean;
                     /**
+                     * @description Standard repositories only. Mirrors open critical and high findings to GitHub
+                     *     Issues, one issue per finding, deduplicated by a hidden marker so a later scan
+                     *     never opens a second issue for the same finding. Needs the 1Claw Scan GitHub App
+                     *     granted issues access on the installation; without it, nothing is opened.
+                     *     Default false.
+                     */
+                    issues_enabled?: boolean;
+                    /**
                      * @description Marks a repository that is vulnerable on purpose, such as a test fixture. It is
                      *     still scanned and its findings are still listed, but it is left out of the
                      *     organization's totals, trends, SLA counts, the weekly posture email and
@@ -38058,6 +38453,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    scanRepoReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description No such repository */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scanOrgReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
             };
         };
     };
@@ -38540,6 +38984,35 @@ export interface operations {
             };
             /** @description Not verified */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scanTargetReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description No such web target */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39276,6 +39749,87 @@ export interface operations {
             };
         };
     };
+    requestScanPatchFixPr: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Step-up confirmation token */
+                "X-Auth-Confirm": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The findings whose stored Claude patch to apply. */
+                    finding_ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The fix is being prepared. Poll `GET /v1/scan/fix-prs`. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        /** Format: uuid */
+                        repo_id?: string;
+                        repo_full_name?: string;
+                        /** @enum {string} */
+                        status?: "queued" | "claimed" | "opened" | "no_change" | "failed";
+                        /** @description What was asked for: [{finding_id, file_path, title}] */
+                        patches?: Record<string, never>[] | null;
+                        /** @description What the job applied */
+                        applied?: Record<string, never>[] | null;
+                        /** @description Patches not applied */
+                        skipped?: Record<string, never>[] | null;
+                        pr_number?: number | null;
+                        pr_url?: string | null;
+                        error?: string | null;
+                        /** Format: date-time */
+                        created_at?: string;
+                        /** Format: date-time */
+                        finished_at?: string | null;
+                    };
+                };
+            };
+            /** @description No finding chosen, a finding is not open or in this repository, or it has no Claude patch */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner or admin, a connected MCP client, or fix pull requests are switched off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Fixes app is not installed on the repository, or a fix is already being prepared */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fix pull requests are not set up */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listScanFixPrs: {
         parameters: {
             query?: {
@@ -39525,6 +40079,553 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getRedclawStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Available */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled?: boolean;
+                        runner_configured?: boolean;
+                    };
+                };
+            };
+            /** @description Not on the beta */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listRedclawEngagements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Engagements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createRedclawEngagement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @description { kind: sast | agentred, spec, sast? | agentred? }. agentred is { endpoint, protocol?, model?, tools_endpoint? }. */
+                    scope: Record<string, never>;
+                    canary_secret_path: string;
+                    anthropic_key_path?: string | null;
+                    /** @description Rules-of-engagement attestation. Required for agentred. */
+                    roe?: {
+                        authorized_by?: string;
+                        target_ownership?: string;
+                        i_am_authorized?: boolean;
+                    };
+                    /** @description Agent-red only. Write-only. */
+                    target_auth?: {
+                        header: string;
+                        value: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The scope, attestation or target credential is not usable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not on the beta, or step-up required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getRedclawEngagement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Engagement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateRedclawEngagement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    schedule?: "daily" | "weekly" | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The updated engagement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description schedule must be daily, weekly or null */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Step-up required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    redclawEngagementReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getRedclawEngagementGate: {
+        parameters: {
+            query?: {
+                fail_on?: "critical" | "high" | "medium" | "low" | "info";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gate's verdict */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pass?: boolean;
+                        reason?: string;
+                        fail_on?: string;
+                        blocking?: number;
+                        open?: {
+                            [key: string]: number;
+                        };
+                        last_run?: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description fail_on is not a severity */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    queueRedclawRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description One of this engagement's findings to re-test.
+                     */
+                    finding_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Engagement or finding not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A run is already pending for this engagement */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listRedclawRuns: {
+        parameters: {
+            query?: {
+                engagement?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getRedclawRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listRedclawFindings: {
+        parameters: {
+            query?: {
+                engagement?: string;
+                severity?: string;
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Findings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getRedclawFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Finding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setRedclawVerdicts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    verdict: "confirmed" | "false_positive" | "accepted";
+                    reason?: string;
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded; `updated` is the number of findings changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown verdict, or no ids or more than 200 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Step-up required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setRedclawVerdict: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Step-up required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    claimRedclawRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Claimed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not waiting to be claimed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postRedclawRunResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored; counts returned */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    failRedclawRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postRedclawRunEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded (or ignored when the run is finished or its log is full) */
             204: {
                 headers: {
                     [name: string]: unknown;
