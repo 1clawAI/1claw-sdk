@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HttpClient } from "../core/http";
 import { ApprovalsResource } from "../resources/approvals";
+import { DiscoveryResource } from "../resources/discovery";
 
 const BASE = "https://api.test";
 
@@ -41,6 +42,14 @@ describe("approvals", () => {
             });
         });
         expect(seen).toEqual(all);
+    });
+});
+
+describe("discovery.directory", () => {
+    it("sends the page size as per_page", async () => {
+        const fetcher = stubFetch(() => json(200, { agents: [] }));
+        await new DiscoveryResource(new HttpClient({ baseUrl: BASE })).directory({ page: 2, page_size: 5 });
+        expect(Object.fromEntries(urls(fetcher)[0].searchParams)).toEqual({ page: "2", per_page: "5" });
     });
 });
 
