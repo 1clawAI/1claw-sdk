@@ -33,6 +33,7 @@ export class HttpClient {
     private signer?: X402Signer;
     private maxAutoPayUsd: number;
     private agentCredentials?: { agentId?: string; apiKey: string };
+    private userApiKey?: string;
     private refreshPromise?: Promise<void>;
     private pendingInitialAuth?: Promise<void>;
     private _resolvedAgentId?: string;
@@ -76,26 +77,13 @@ export class HttpClient {
     }
 
     /**
-     * Kick off a one-time API-key-to-JWT exchange for a 1ck_ user key, and
-     * make every request-dispatch entry point wait for it before firing —
-     * the same shape as ensureToken()'s agent-key refresh below, and for the
-     * same reason: a raw fetch(), not this.request(), so this promise never
-     * ends up awaiting itself.
+     * Exchange a 1ck_ user key for a JWT now, and again whenever it expires.
+     * Every request-dispatch entry point waits for the first exchange; if that
+     * one fails, the request tries again and throws the reason.
      */
     authenticateWithApiKey(apiKey: string): void {
-        this.pendingInitialAuth = fetch(`${this.baseUrl}/v1/auth/api-key-token`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ api_key: apiKey }),
-        })
-            .then(async (res) => {
-                if (!res.ok) return;
-                const data = (await res.json()) as { access_token?: string };
-                if (data.access_token) this.setToken(data.access_token);
-            })
-            .catch(() => {
-                /* auth failure surfaces on the next request via a missing/expired token */
-            });
+        this.userApiKey = apiKey;
+        this.pendingInitialAuth = this.ensureToken().catch(() => {});
     }
 
     /** Replace the current Bearer token (called by auth methods). */
@@ -134,7 +122,9 @@ export class HttpClient {
     }
 
     private async ensureToken(): Promise<void> {
-        if (!this.agentCredentials) return;
+        const agent = this.agentCredentials;
+        const apiKey = agent?.apiKey ?? this.userApiKey;
+        if (!apiKey) return;
         if (
             this.token &&
             Date.now() < this.tokenExpiresAt - HttpClient.REFRESH_BUFFER_MS
@@ -148,23 +138,22 @@ export class HttpClient {
 
         this.refreshPromise = (async () => {
             await this.ensureDPoP();
+            const dpop = agent ? this.dpopManager : undefined;
 
-            const body: Record<string, unknown> = {
-                api_key: this.agentCredentials!.apiKey,
-            };
-            if (this.agentCredentials!.agentId) {
-                body.agent_id = this.agentCredentials!.agentId;
+            const body: Record<string, unknown> = { api_key: apiKey };
+            if (agent?.agentId) {
+                body.agent_id = agent.agentId;
             }
-            if (this.dpopManager) {
-                body.dpop_jwk = this.dpopManager.getPublicJwk();
+            if (dpop) {
+                body.dpop_jwk = dpop.getPublicJwk();
             }
 
-            const tokenUrl = `${this.baseUrl}/v1/auth/agent-token`;
+            const tokenUrl = `${this.baseUrl}/v1/auth/${agent ? "agent" : "api-key"}-token`;
             const tokenHeaders: Record<string, string> = {
                 "Content-Type": "application/json",
             };
-            if (this.dpopManager) {
-                tokenHeaders["DPoP"] = await this.dpopManager.generateProof(
+            if (dpop) {
+                tokenHeaders["DPoP"] = await dpop.generateProof(
                     "POST",
                     tokenUrl,
                 );
@@ -194,9 +183,9 @@ export class HttpClient {
                     // still gets reported below.
                 }
                 throw new Error(
-                    `Agent token refresh failed: HTTP ${res.status}` +
+                    `${agent ? "Agent" : "API key"} token refresh failed: HTTP ${res.status}` +
                         (detail ? ` — ${detail}` : "") +
-                        (res.status === 401
+                        (res.status === 401 && agent
                             ? "\nThe API key did not authenticate. Check it has not been" +
                               " rotated, that the agent is still active, and that the key" +
                               " belongs to this baseUrl's environment."
@@ -206,12 +195,18 @@ export class HttpClient {
 
             const data = (await res.json()) as {
                 access_token: string;
-                expires_in: number;
+                expires_in?: number;
                 agent_id?: string;
                 vault_ids?: string[];
             };
+            if (!data.access_token) {
+                throw new Error("Token exchange returned no access token");
+            }
             this.token = data.access_token;
-            this.tokenExpiresAt = Date.now() + data.expires_in * 1000;
+            // With no expiry to go by, keep the token rather than exchange on every request.
+            this.tokenExpiresAt = data.expires_in
+                ? Date.now() + data.expires_in * 1000
+                : HttpClient.decodeExpiry(data.access_token) || Infinity;
 
             if (data.agent_id) {
                 this._resolvedAgentId = data.agent_id;

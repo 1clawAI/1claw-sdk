@@ -53,3 +53,35 @@ describe("discovery.directory", () => {
     });
 });
 
+describe("a client with a user API key", () => {
+    const jwt = (exp: number) => `x.${btoa(JSON.stringify({ exp }))}.x`;
+
+    it("exchanges the key again once the token expires", async () => {
+        vi.useFakeTimers();
+        let exchanges = 0;
+        const fetcher = stubFetch((url) =>
+            url.pathname === "/v1/auth/api-key-token"
+                ? json(200, { access_token: jwt(Date.now() / 1000 + 900), expires_in: 900, n: ++exchanges })
+                : json(200, {}),
+        );
+        const http = new HttpClient({ baseUrl: BASE });
+        http.authenticateWithApiKey("1ck_test");
+        await http.request("GET", "/v1/vaults");
+        await http.request("GET", "/v1/vaults");
+        expect(exchanges).toBe(1);
+
+        vi.advanceTimersByTime(900_000);
+        await http.request("GET", "/v1/vaults");
+        expect(exchanges).toBe(2);
+        expect(urls(fetcher).at(-1)!.pathname).toBe("/v1/vaults");
+    });
+
+    it("reports why the exchange failed", async () => {
+        const fetcher = stubFetch(() => json(401, { detail: "key revoked" }));
+        const http = new HttpClient({ baseUrl: BASE });
+        http.authenticateWithApiKey("1ck_test");
+        await expect(http.request("GET", "/v1/vaults")).rejects.toThrow(/key revoked/);
+        expect(urls(fetcher).map((u) => u.pathname)).not.toContain("/v1/vaults");
+    });
+});
+
