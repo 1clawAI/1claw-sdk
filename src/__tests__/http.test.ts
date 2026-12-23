@@ -251,6 +251,9 @@ describe("HttpClient", () => {
                         status: 402,
                         headers: new Headers(),
                         json: () => Promise.resolve(paymentRequirement),
+                        clone() {
+                            return this;
+                        },
                     });
                 }
                 return Promise.resolve({
@@ -286,6 +289,9 @@ describe("HttpClient", () => {
                 status: 402,
                 headers: new Headers(),
                 json: () => Promise.resolve(paymentRequirement),
+                clone() {
+                    return this;
+                },
             });
 
             const signer = {
@@ -322,6 +328,9 @@ describe("HttpClient", () => {
                 status: 402,
                 headers: new Headers(),
                 json: () => Promise.resolve(expensiveRequirement),
+                clone() {
+                    return this;
+                },
             });
 
             const signer = {

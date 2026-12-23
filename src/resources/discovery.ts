@@ -39,7 +39,7 @@ export class DiscoveryResource {
         if (params?.q) searchParams.set("q", params.q);
         if (params?.page) searchParams.set("page", String(params.page));
         if (params?.page_size)
-            searchParams.set("page_size", String(params.page_size));
+            searchParams.set("per_page", String(params.page_size));
         const qs = searchParams.toString();
         return this.http.request<DirectoryResponse>(
             "GET",

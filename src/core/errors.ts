@@ -134,6 +134,15 @@ export class ServerError extends OneclawError {
     }
 }
 
+/** `Retry-After` is either a number of seconds or an HTTP date. */
+function parseRetryAfter(header: string | null): number | undefined {
+    if (!header) return undefined;
+    const seconds = Number(header);
+    if (Number.isFinite(seconds)) return seconds * 1000;
+    const date = Date.parse(header);
+    return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
+}
+
 /**
  * Parse an HTTP response into the appropriate typed error.
  * Falls back to a generic `OneclawError` for unrecognised status codes.
@@ -180,11 +189,7 @@ export async function errorFromResponse(res: Response): Promise<OneclawError> {
         case 409:
             return new ConflictError(message);
         case 429: {
-            const retryHeader = res.headers.get("Retry-After");
-            const retryAfterMs = retryHeader
-                ? parseInt(retryHeader, 10) * 1000
-                : undefined;
-            return new RateLimitError(message, retryAfterMs);
+            return new RateLimitError(message, parseRetryAfter(res.headers.get("Retry-After")));
         }
         default:
             if (res.status >= 500) return new ServerError(message, res.status);
