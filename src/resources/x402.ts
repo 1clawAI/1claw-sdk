@@ -7,6 +7,7 @@ import type {
     OneclawResponse,
 } from "../types";
 import { PaymentRequiredError, errorFromResponse } from "../core/errors";
+import { encodeSecretPath } from "./secrets";
 
 /**
  * x402 resource — interact with the x402 payment protocol.
@@ -112,7 +113,7 @@ export class X402Resource {
         key: string,
         signer?: X402Signer,
     ): Promise<OneclawResponse<SecretResponse>> {
-        const path = `/v1/vaults/${vaultId}/secrets/${key}`;
+        const path = `/v1/vaults/${vaultId}/secrets/${encodeSecretPath(key)}`;
         // Use authenticated transport without triggering its automatic payment flow.
         const firstAttempt = await this.http.rawRequest("GET", path);
 
