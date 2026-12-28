@@ -58,5 +58,8 @@
   "homepage": "https://1claw.co",
   "bugs": {
     "url": "https://github.com/1clawAI/1claw-sdk/issues"
+  },
+  "overrides": {
+    "vite": "^8.3.7"
   }
 }
