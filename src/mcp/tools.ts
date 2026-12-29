@@ -172,7 +172,7 @@ export const TOOL_CHECK_APPROVAL: McpToolDefinition = {
     name: "1claw_check_approval_status",
     description:
         "Check the current status of a human approval request. " +
-        "Returns 'pending', 'approved', or 'denied'.",
+        "Returns 'pending', 'approved', 'rejected', 'expired', or 'cancelled'.",
     inputSchema: {
         type: "object",
         properties: {

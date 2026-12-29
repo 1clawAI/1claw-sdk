@@ -2003,6 +2003,8 @@ export interface X402Signer {
 // Approvals (Human-in-the-loop) — hand-written (not fully in spec yet)
 // ---------------------------------------------------------------------------
 
+export type ApprovalStatusFilter = "pending" | "approved" | "rejected" | "expired" | "cancelled";
+
 export interface ApprovalRequest {
     id: string;
     vault_id: string;
@@ -2010,7 +2012,7 @@ export interface ApprovalRequest {
     requester_id: string;
     requester_type: string;
     reason?: string;
-    status: "pending" | "approved" | "denied";
+    status: ApprovalStatusFilter;
     decided_by?: string;
     decided_at?: string;
     created_at: string;

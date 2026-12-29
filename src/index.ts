@@ -347,6 +347,7 @@ export type {
     X402Signer,
     // Approvals
     ApprovalRequest,
+    ApprovalStatusFilter,
     CreateApprovalRequest,
     ApprovalListResponse,
     // Admin
