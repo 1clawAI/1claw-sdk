@@ -9961,6 +9961,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/redclaw/repo-signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Per-repository RedClaw confirmed-findings signal
+         * @description For each Scan repository whose shipped service a RedClaw engagement targets, the count of findings RedClaw confirmed there (open, reproduced or proven, not info, not a human false-positive) by severity, when it was last tested, and the engagements involved. Engagements that resolve to no repository are returned under unlinked. Resolution is computed on read from links that already exist (a SAST scope's repo, a verified web target's repo_id, an agent endpoint matched to a runtime's repo link) plus any owner-declared repo, so it never goes stale. Counts and names only, no finding detail.
+         */
+        get: operations["redclawRepoSignals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/redclaw/engagements": {
         parameters: {
             query?: never;
@@ -10003,6 +10023,26 @@ export interface paths {
         patch: operations["updateRedclawEngagement"];
         trace?: never;
     };
+    "/v1/redclaw/engagements/{id}/repo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Declare the Scan repository an engagement ships from
+         * @description Sets (or clears, with null) the repository an engagement's target is shipped from — the override the resolver falls back to when it cannot resolve one. Owner or admin. A separate route from PATCH .../engagements/{id} on purpose, which treats an absent schedule as "clear the schedule", so a body carrying only repo_id would unschedule the engagement. The repository is selected by the caller's org, so a repo from another org is ignored (set to null).
+         */
+        put: operations["setRedclawEngagementRepo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/redclaw/engagements/{id}/report": {
         parameters: {
             query?: never;
@@ -10015,6 +10055,86 @@ export interface paths {
          * @description A single structured report for the engagement's findings — executive summary with a letter grade, severity and category breakdowns, a compliance-control mapping (OWASP LLM Top 10 2025, MITRE ATLAS, plus OWASP ASVS / Top 10 where applicable), and the findings with their proof of exploitation. Includes the signed scope hash and the rules-of-engagement attestation so the report stands alone as an authorized-testing record. The same shape feeds the in-dashboard view, the print layout, and the browser PDF export.
          */
         get: operations["redclawEngagementReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/repos/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a repository report as Markdown, SARIF, or JSON
+         * @description The same repository report as a downloadable deliverable. `format=md` returns a self-contained Markdown document for compliance and security teams; `format=sarif` returns SARIF 2.1.0 for SIEM / CI ingestion; `format=json` (the default) returns the structured report. Served with a Content-Disposition attachment filename.
+         */
+        get: operations["scanRepoExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scan/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the organization-wide report as Markdown, SARIF, or JSON
+         * @description The organization-wide posture report as a downloadable deliverable. `format=md` returns a self-contained Markdown document; `format=sarif` returns SARIF 2.1.0; `format=json` (the default) returns the structured report. Served with a Content-Disposition attachment filename.
+         */
+        get: operations["scanOrgExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/targets/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a web-target report as Markdown, SARIF, or JSON
+         * @description The same web-target report as a downloadable deliverable. `format=md` returns a self-contained Markdown document; `format=sarif` returns SARIF 2.1.0; `format=json` (the default) returns the structured report. Served with a Content-Disposition attachment filename.
+         */
+        get: operations["redclawTargetExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/engagements/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an engagement report as Markdown, SARIF, or JSON
+         * @description The same engagement report as a downloadable deliverable. `format=md` returns a self-contained Markdown document for compliance and security teams; `format=sarif` returns SARIF 2.1.0 for SIEM / CI ingestion (one rule per finding category, level following severity); `format=json` (the default) returns the structured report. Served with a Content-Disposition attachment filename.
+         */
+        get: operations["redclawEngagementExport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10057,6 +10177,26 @@ export interface paths {
          * @description With no body, queues a full run. With finding_id, queues a verify run that re-tests that finding. For agent-red only the technique behind the finding runs, and the run may only mark that technique's findings fixed; for static review the repository is rescanned. The run's counts report what changed against the engagement's earlier findings (new, regressed, fixed, unchanged).
          */
         post: operations["queueRedclawRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/redclaw/engagements/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an engagement's running and queued runs (kill switch)
+         * @description The hosted kill switch. Stops every not-yet-finished run of this engagement — cancels the Cloud Run execution so the runner process stops now, and marks the runs cancelled so the scheduler will not relaunch them. A cancel that races a result is a no-op; the terminal state wins. No step-up — stopping an attack is always a safe action.
+         */
+        post: operations["cancelRedclawEngagement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -39901,6 +40041,8 @@ export interface operations {
                 "application/json": {
                     /** @description Only these repositories. Omit for every repository with something to upgrade. */
                     repo_ids?: string[];
+                    /** @description Only these packages (exact names). Omit for every vulnerable package. Set to one name to bump a single dependency across every repository that has it. */
+                    packages?: string[];
                     /**
                      * @description `high` (default) upgrades critical and high findings; `all` upgrades every severity.
                      * @enum {string}
@@ -40117,6 +40259,31 @@ export interface operations {
             };
         };
     };
+    redclawRepoSignals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not on the beta */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listRedclawEngagements: {
         parameters: {
             query?: never;
@@ -40263,6 +40430,47 @@ export interface operations {
             };
         };
     };
+    setRedclawEngagementRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    repo_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The updated engagement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not on the beta, or owner/admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     redclawEngagementReport: {
         parameters: {
             query?: never;
@@ -40282,6 +40490,150 @@ export interface operations {
                 content: {
                     "application/json": Record<string, never>;
                 };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scanRepoExport: {
+        parameters: {
+            query?: {
+                format?: "json" | "sarif" | "md";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report as the requested format */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "application/sarif+json": Record<string, never>;
+                    "text/markdown": string;
+                };
+            };
+            /** @description Unknown export format */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scanOrgExport: {
+        parameters: {
+            query?: {
+                format?: "json" | "sarif" | "md";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report as the requested format */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "application/sarif+json": Record<string, never>;
+                    "text/markdown": string;
+                };
+            };
+        };
+    };
+    redclawTargetExport: {
+        parameters: {
+            query?: {
+                format?: "json" | "sarif" | "md";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report as the requested format */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "application/sarif+json": Record<string, never>;
+                    "text/markdown": string;
+                };
+            };
+            /** @description Unknown export format */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    redclawEngagementExport: {
+        parameters: {
+            query?: {
+                format?: "json" | "sarif" | "md";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report as the requested format */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "application/sarif+json": Record<string, never>;
+                    "text/markdown": string;
+                };
+            };
+            /** @description Unknown export format */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not found */
             404: {
@@ -40376,6 +40728,38 @@ export interface operations {
             };
             /** @description A run is already pending for this engagement */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelRedclawEngagement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The runs moved to cancelled by this call. */
+                        cancelled?: string[];
+                    };
+                };
+            };
+            /** @description Engagement not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
