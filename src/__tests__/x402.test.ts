@@ -111,6 +111,21 @@ describe("X402Resource.withPayment", () => {
         expect(headers(fetcher.mock.calls[3][1]).get("Authorization")).toBe("Bearer agent-2");
     });
 
+    it("encodes the secret path on both attempts", async () => {
+        const fetcher = vi.fn(async (_url: string | URL | Request, init?: RequestInit) =>
+            headers(init).has("X-PAYMENT") ? json(200, secret) : json(402, requirement));
+        vi.stubGlobal("fetch", fetcher);
+        const client = createClient({ baseUrl: BASE, token: "token-1" });
+
+        const result = await client.x402.withPayment("v1", "db/a#b", makeSigner());
+
+        expect(result).toEqual({ data: secret, error: null, meta: { status: 200 } });
+        expect(fetcher.mock.calls.map(call => String(call[0]))).toEqual([
+            BASE + "/v1/vaults/v1/secrets/db/a%23b",
+            BASE + "/v1/vaults/v1/secrets/db/a%23b",
+        ]);
+    });
+
     it("uses current Bearer, fresh DPoP and runtime headers on both attempts", async () => {
         vi.stubEnv("ONECLAW_RUNTIME_ID", "runtime-1");
         const initDPoP = vi.spyOn(DPoPManager.prototype, "init").mockResolvedValue();

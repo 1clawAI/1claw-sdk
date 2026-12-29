@@ -9,6 +9,23 @@ import type {
     OneclawResponse,
 } from "../types";
 
+/**
+ * Encode a secret path for use in a URL, keeping `/` between segments.
+ * Without this, `?`, `#` and `%` in a key change which secret is addressed.
+ */
+export function encodeSecretPath(key: string): string {
+    return key
+        .split("/")
+        .map((segment) => {
+            // The URL parser resolves these (even percent-encoded) into a parent path.
+            if (segment === "." || segment === "..") {
+                throw new Error(`Invalid secret path "${key}": "." and ".." segments are not allowed`);
+            }
+            return encodeURIComponent(segment);
+        })
+        .join("/");
+}
+
 export interface SetSecretOptions {
     type?: string;
     metadata?: Record<string, unknown>;
@@ -49,7 +66,7 @@ export class SecretsResource {
         };
         return this.http.request<SecretMetadataResponse>(
             "PUT",
-            `/v1/vaults/${vaultId}/secrets/${key}`,
+            `/v1/vaults/${vaultId}/secrets/${encodeSecretPath(key)}`,
             { body },
         );
     }
@@ -66,7 +83,7 @@ export class SecretsResource {
     ): Promise<OneclawResponse<SecretResponse>> {
         return this.http.request<SecretResponse>(
             "GET",
-            `/v1/vaults/${vaultId}/secrets/${key}`,
+            `/v1/vaults/${vaultId}/secrets/${encodeSecretPath(key)}`,
         );
     }
 
@@ -74,7 +91,7 @@ export class SecretsResource {
     async delete(vaultId: string, key: string): Promise<OneclawResponse<void>> {
         return this.http.request<void>(
             "DELETE",
-            `/v1/vaults/${vaultId}/secrets/${key}`,
+            `/v1/vaults/${vaultId}/secrets/${encodeSecretPath(key)}`,
         );
     }
 
@@ -90,7 +107,7 @@ export class SecretsResource {
     ): Promise<OneclawResponse<{ path: string; versions_restored: number }>> {
         return this.http.request<{ path: string; versions_restored: number }>(
             "POST",
-            `/v1/vaults/${vaultId}/secret-restore/${key}`,
+            `/v1/vaults/${vaultId}/secret-restore/${encodeSecretPath(key)}`,
         );
     }
 
@@ -160,7 +177,7 @@ export class SecretsResource {
     ): Promise<OneclawResponse<SecretMetadataResponse>> {
         return this.http.request<SecretMetadataResponse>(
             "POST",
-            `/v1/vaults/${vaultId}/secret-rotate/${key}`,
+            `/v1/vaults/${vaultId}/secret-rotate/${encodeSecretPath(key)}`,
             { body: options },
         );
     }
@@ -172,7 +189,7 @@ export class SecretsResource {
     ): Promise<OneclawResponse<SecretVersionListResponse>> {
         return this.http.request<SecretVersionListResponse>(
             "GET",
-            `/v1/vaults/${vaultId}/secret-versions/${key}`,
+            `/v1/vaults/${vaultId}/secret-versions/${encodeSecretPath(key)}`,
         );
     }
 
@@ -184,7 +201,7 @@ export class SecretsResource {
     ): Promise<OneclawResponse<SecretResponse>> {
         return this.http.request<SecretResponse>(
             "GET",
-            `/v1/vaults/${vaultId}/secret-version/${key}/${version}`,
+            `/v1/vaults/${vaultId}/secret-version/${encodeSecretPath(key)}/${version}`,
         );
     }
 
@@ -196,7 +213,7 @@ export class SecretsResource {
     ): Promise<OneclawResponse<void>> {
         return this.http.request<void>(
             "POST",
-            `/v1/vaults/${vaultId}/secret-version-disable/${key}/${version}`,
+            `/v1/vaults/${vaultId}/secret-version-disable/${encodeSecretPath(key)}/${version}`,
         );
     }
 }
