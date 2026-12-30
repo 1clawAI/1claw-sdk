@@ -27,8 +27,8 @@ const client = createClient({
 });
 
 // List vaults
-const { data } = await client.vault.list();
-console.log(data?.vaults);
+const { data: list } = await client.vault.list();
+console.log(list?.vaults);
 
 // Store a secret
 await client.secrets.set("vault-id", "OPENAI_KEY", "sk-...", {
@@ -157,10 +157,11 @@ Manage per-vault environment variables with environment scoping (production, pre
 
 ```typescript
 // List env vars for a vault
-const { env_vars } = await client.envVars.list(vaultId);
+const { data: list } = await client.envVars.list(vaultId);
+console.log(list?.env_vars);
 
 // Create an env var
-const envVar = await client.envVars.create(vaultId, {
+const { data: envVar } = await client.envVars.create(vaultId, {
   key: "DATABASE_URL",
   value: "postgres://...",
   environments: ["production", "preview"],
@@ -168,7 +169,7 @@ const envVar = await client.envVars.create(vaultId, {
 });
 
 // Get a specific env var
-const dbUrl = await client.envVars.get(vaultId, "DATABASE_URL");
+const { data: dbUrl } = await client.envVars.get(vaultId, "DATABASE_URL");
 
 // Update an env var
 await client.envVars.update(vaultId, "DATABASE_URL", {
@@ -176,7 +177,8 @@ await client.envVars.update(vaultId, "DATABASE_URL", {
 });
 
 // Resolve env vars (the final KEY=VALUE set with precedence)
-const { vars, sources } = await client.envVars.resolve(vaultId, "production");
+const { data: resolved } = await client.envVars.resolve(vaultId, "production");
+console.log(resolved?.vars, resolved?.sources);
 
 // Delete an env var
 await client.envVars.delete(vaultId, "DATABASE_URL");
@@ -206,7 +208,7 @@ await client.agents.update(agentId, {
 
 // Resolve env vars — when env_auto_resolve is true on the agent JWT,
 // omit environment and the server uses the agent's tag
-const { vars } = await client.envVars.resolve(vaultId);
+const { data: resolved } = await client.envVars.resolve(vaultId);
 ```
 
 Agent JWTs include an `environment` claim when set. Policy conditions support `environment_in` for environment-scoped access.
@@ -396,6 +398,8 @@ await client.agents.submitTransaction(agentId, {
 // Account, Sequence, Fee, and SigningPubKey are auto-filled by the server.
 await client.agents.submitTransaction(agentId, {
     chain: "xrp",
+    to: "rIssuer...",
+    value: "0",
     xrpl_tx_json: {
         TransactionType: "TrustSet",
         LimitAmount: {
@@ -615,32 +619,46 @@ End-to-end Anthropic WIF demo: see the [`examples/anthropic-wif`](https://github
 For enterprises that require cryptographic proof that 1claw cannot access their secrets unilaterally, the SDK provides client-side CMEK utilities. Keys are generated and managed entirely on your side — only the SHA-256 fingerprint is stored on the server.
 
 ```typescript
-import { cmek } from "@1claw/sdk";
+import {
+    generateCmekKey,
+    cmekFingerprint,
+    cmekEncrypt,
+    cmekDecrypt,
+    toBase64,
+    fromBase64,
+} from "@1claw/sdk";
 
-// Generate a 256-bit AES key (returns CryptoKey)
-const key = await cmek.generateCmekKey();
+// Generate a 256-bit AES key (returns the raw bytes as a Uint8Array)
+const key = await generateCmekKey();
 
 // Compute fingerprint (SHA-256 hex)
-const fingerprint = await cmek.cmekFingerprint(key);
+const fingerprint = await cmekFingerprint(key);
 
 // Enable CMEK on a vault
 await client.vault.enableCmek(vaultId, { fingerprint });
 
 // Encrypt a secret value before storing
-const encrypted = await cmek.cmekEncrypt(key, "my-secret-value");
-await client.secrets.set(vaultId, "path/to/secret", encrypted);
+const plaintext = new TextEncoder().encode("my-secret-value");
+const encrypted = await cmekEncrypt(plaintext, key);
+await client.secrets.set(vaultId, "path/to/secret", toBase64(encrypted));
 
 // Decrypt after retrieving
-const res = await client.secrets.get(vaultId, "path/to/secret");
-const plaintext = await cmek.cmekDecrypt(key, res.data.value);
+const { data } = await client.secrets.get(vaultId, "path/to/secret");
+if (data) {
+    const decrypted = await cmekDecrypt(fromBase64(data.value), key);
+    console.log(new TextDecoder().decode(decrypted));
+}
 ```
 
 ### Server-assisted key rotation
 
 ```typescript
-await client.vault.rotateCmek(vaultId, oldKey, newKey, {
-    new_fingerprint: await cmek.cmekFingerprint(newKey),
-});
+await client.vault.rotateCmek(
+    vaultId,
+    toBase64(oldKey),
+    toBase64(newKey),
+    await cmekFingerprint(newKey),
+);
 ```
 
 The server re-encrypts all secrets in batches of 100. Poll rotation status:
@@ -652,27 +670,18 @@ console.log(job.data?.status, job.data?.processed, "/", job.data?.total_secrets)
 
 ## MPC Vault Support
 
-Vaults can optionally use multi-party computation (MPC) for secret splitting. When MPC is enabled, the server holds one share and the client holds another — neither party can reconstruct the secret alone.
+Vaults can optionally use multi-party computation (MPC) to split the key that encrypts each secret. The custody mode decides who holds the shares, and it can't be changed once set.
 
 ```typescript
-// Enable MPC on a vault
-await client.vault.enableMpc(vaultId);
+// Split the key 2-of-3 across the server's HSM providers (Business/Enterprise)
+await client.vault.enableMpc(vaultId, { mpc_custody: "2of3_multi_hsm" });
 
-// Store a secret — response includes the client_share
-const res = await client.secrets.set(vaultId, "my-key", "secret-value");
-const clientShare = res.data?.client_share; // Save this securely on your side
-
-// Retrieve a secret — pass client_share to reconstruct
-const secret = await client.secrets.get(vaultId, "my-key", {
-    client_share: clientShare,
-});
-console.log(secret.data?.value);
-
-// Disable MPC (converts back to standard encryption)
-await client.vault.disableMpc(vaultId);
+// Reads and writes work as before
+await client.secrets.set(vaultId, "my-key", "secret-value");
+const { data } = await client.secrets.get(vaultId, "my-key");
 ```
 
-When MPC is enabled, `set` responses include a `client_share` field that must be stored client-side. The `get` method accepts an optional `client_share` parameter to reconstruct the full secret. Without the client share, the server returns only its share.
+The other modes, `2of2_client_custody` and `2of3_client_custody`, give you one share: the write response has a `client_share` field, and every read must send it in the `X-Client-Share` header. `secrets.get()` has no option for that header, so read those secrets over HTTP. If you lose the share, the secret can't be recovered. See [MPC vaults](https://docs.1claw.co/docs/vaults/mpc).
 
 ## Agent Token Auto-Refresh
 
@@ -725,7 +734,7 @@ const thumbprint = dpop.getThumbprint(); // JWK SHA-256 thumbprint (base64url)
 
 ## Risk Engine
 
-Query risk events, retrieve threat verdicts, and manage honeytokens via `client.risk`:
+Query risk events, retrieve threat verdicts, and manage honeytokens via `client.risk`. These methods return the data itself and throw a `OneclawError` on failure, with no `{ data, error }` envelope:
 
 ```typescript
 // List recent risk events (filtered by severity)
@@ -733,12 +742,12 @@ const events = await client.risk.listEvents({
     severity: "high",
     limit: 50,
 });
-console.log(events.data?.events);
+console.log(events.events);
 
 // Get the current risk verdict for a specific agent
 const verdict = await client.risk.getVerdict("agent", agentId);
-console.log(verdict.data?.verdict?.severity); // "low" | "medium" | "high" | "critical"
-console.log(verdict.data?.verdict?.reasons);  // detector breakdown
+console.log(verdict.verdict?.severity); // "low" | "medium" | "high" | "critical"
+console.log(verdict.verdict?.reasons);  // detector breakdown
 
 // List all verdicts for the org
 const verdicts = await client.risk.listVerdicts();
@@ -749,7 +758,7 @@ const ht = await client.risk.createHoneytoken({
     secret_path: "honeypot/admin-key",
     notes: "Canary for unauthorized agent access",
 });
-console.log(ht.data?.honeytoken.id);
+console.log(ht.honeytoken.id);
 
 // List and delete honeytokens
 const honeytokens = await client.risk.listHoneytokens();
@@ -788,31 +797,32 @@ Order prepaid and gift cards where the agent pays via an outbound x402 payment (
 
 ```typescript
 // Order a prepaid card
-const card = await client.cards.order("agent-id", {
+const { data: card } = await client.cards.order("agent-id", {
     kind: "prepaid",
     amount_usd: "5.00",
 });
 // card.id, card.status ("pending"), card.last4 (once ready)
+if (!card) throw new Error("order failed");
 
 // Poll until ready (or rely on card.ready webhook)
-const status = await client.cards.get(card.id);
+const { data: status } = await client.cards.get(card.id);
 
 // Reveal (human-only with password re-auth)
-const revealed = await client.cards.reveal(card.id, { password: "my-password" });
+const { data: revealed } = await client.cards.reveal(card.id, { password: "my-password" });
 // revealed.pan, revealed.cvv, revealed.disclaimer
 
 // Gift cards
-const gifts = await client.cards.searchGiftCards({ country: "US" });
-const giftCard = await client.cards.order("agent-id", {
+const { data: gifts } = await client.cards.searchGiftCards({ country: "US" }); // provider-shaped payload
+const { data: giftCard } = await client.cards.order("agent-id", {
     kind: "gift_card",
     amount_usd: "25.00",
-    laso_server_id: gifts[0].serverId,
+    laso_server_id: "laso-server-id", // from the search results
 });
 
 // Lifecycle
 await client.cards.void(card.id);
 await client.cards.refresh(card.id);
-const all = await client.cards.list();
+const { data: all } = await client.cards.list();
 ```
 
 ## Plugins
@@ -979,7 +989,7 @@ await client.contractAbis.create({
     contract_address: "0x...",
     abi_json: [...],
 });
-await client.contractAbis.list({ chain: "ethereum" });
+await client.contractAbis.list("ethereum");
 
 // Consensus pending approvals
 await client.pendingApprovals.submit({
@@ -990,11 +1000,8 @@ await client.pendingApprovals.submit({
 await client.pendingApprovals.list({ status: "pending" });
 
 // Access policies with consensus_trigger
-await client.access.createPolicy(vaultId, {
-    secret_path_pattern: "keys/*",
-    principal_type: "agent",
-    principal_id: agentId,
-    permissions: ["read"],
+await client.access.grantAgent(vaultId, agentId, ["read"], {
+    secretPathPattern: "keys/*",
     consensus_trigger: {
         conditions: [{ type: "value_above", threshold_wei: "1000000000000000000" }],
         approval: {
@@ -1003,6 +1010,9 @@ await client.access.createPolicy(vaultId, {
             per_role_minimums: { owner: 1 },
             require_credential_types: ["passkey"],
         },
+        expiry_secs: 86400,
+        self_approval_allowed: false,
+        deep_inspect: false,
     },
     tx_conditions: {
         eip712_primary_type_in: ["Permit", "Permit2"],
@@ -1040,10 +1050,10 @@ await client.agents.importSmartAccount(agentId, {
 });
 
 // BYOK signing key import (human-only, requires password re-auth)
-await client.signingKeys.import(agentId, "ethereum", {
+await client.signingKeys.importKey(agentId, "ethereum", {
     private_key: "0x...",
     format: "hex",
-}, { authConfirm: "your-password" });
+}, "your-password");
 ```
 
 ## v0.56 — Safe accounts, guardrail governance, HFA
@@ -1078,11 +1088,9 @@ await client.agents.replayGuardrails(agentId, {
 await client.auth.getHumanFactorAuth();
 await client.auth.setHumanFactorAuth({ require_passkey: true, require_totp: false });
 const embedded = await client.treasuryWallets.getAuthPolicy(); // wallet-react / embedded clients
-
-// Passkey tx-assert for treasury send/swap (alternative to X-Auth-Confirm password)
-const begin = await client.auth.beginPasskeyTxAssert({ tx_digest: "abc123...", action: "swap" });
-// ... complete ceremony, then send with X-Passkey-Token header
 ```
+
+Treasury send and swap also accept a passkey in place of the password. The SDK has no method for that ceremony yet: call `POST /v1/auth/passkeys/tx-assert/begin` and `/complete`, then send the request with the `X-Passkey-Token` header.
 
 ## v0.57 — Platform API expansion
 
